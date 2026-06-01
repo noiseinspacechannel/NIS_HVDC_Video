@@ -1,0 +1,2773 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" href="data:,">
+    <title>Intercontinental Power Transmission Model</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        :root {
+            --bg: #171717;
+            --panel: rgba(15, 18, 19, 0.88);
+            --panel-strong: rgba(20, 25, 24, 0.96);
+            --line: rgba(147, 161, 151, 0.22);
+            --line-strong: rgba(202, 221, 190, 0.5);
+            --text: #edf4ef;
+            --muted: #9baa9d;
+            --dim: #687368;
+            --green: #68d391;
+            --cyan: #65d8e9;
+            --yellow: #ffd84f;
+            --orange: #ff9f43;
+            --red: #ff6f70;
+            --rail-height: 292px;
+            --radius: 8px;
+        }
+
+        body {
+            width: 100vw;
+            height: 100vh;
+            overflow: hidden;
+            background: var(--bg);
+            color: var(--text);
+            font-family: "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+            letter-spacing: 0;
+        }
+
+        button,
+        input {
+            font: inherit;
+        }
+
+        button {
+            color: inherit;
+        }
+
+        #app {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            overflow: hidden;
+            background: #171717;
+        }
+
+        #view3d {
+            position: absolute;
+            top: 0;
+            right: 0;
+            bottom: var(--rail-height);
+            left: 0;
+            overflow: hidden;
+            background: #171717;
+        }
+
+        #view3d canvas {
+            display: block;
+            width: 100% !important;
+            height: 100% !important;
+        }
+
+        #analysis-panel,
+        #season-panel {
+            position: absolute;
+            z-index: 10;
+            background: var(--panel);
+            border: 1px solid var(--line);
+            border-radius: var(--radius);
+            backdrop-filter: none;
+            box-shadow: none;
+            overflow: hidden;
+        }
+
+        #analysis-panel {
+            top: 14px;
+            left: 14px;
+            width: min(640px, calc(100vw - 28px));
+            max-height: calc(100vh - var(--rail-height) - 28px);
+            padding: 12px;
+            overflow-y: auto;
+        }
+
+        #analysis-panel[hidden] {
+            display: none;
+        }
+
+        .analysis-title {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            margin-bottom: 9px;
+        }
+
+        .analysis-title strong {
+            font-size: 13px;
+        }
+
+        .analysis-title span {
+            color: var(--muted);
+            font-size: 10px;
+            text-align: right;
+        }
+
+        .plot-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 10px;
+        }
+
+        .plot-box {
+            min-width: 0;
+            border: 1px solid rgba(147, 161, 151, 0.2);
+            border-radius: var(--radius);
+            background: rgba(8, 11, 11, 0.48);
+            overflow: hidden;
+        }
+
+        .plot-label {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding: 7px 8px 0;
+            color: #dcecdf;
+            font-size: 10px;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.7px;
+        }
+
+        .plot-label span {
+            color: var(--muted);
+            font-weight: 700;
+            letter-spacing: 0;
+            text-transform: none;
+        }
+
+        .plot-box canvas {
+            display: block;
+            width: 100%;
+            height: 170px;
+        }
+
+        .system-summary {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 1px;
+            margin-top: 10px;
+            overflow: hidden;
+            border: 1px solid rgba(147, 161, 151, 0.2);
+            border-radius: var(--radius);
+            background: rgba(147, 161, 151, 0.13);
+        }
+
+        .summary-cell {
+            min-width: 0;
+            background: rgba(8, 11, 11, 0.58);
+            padding: 8px;
+        }
+
+        .summary-cell span {
+            display: block;
+            color: var(--muted);
+            font-size: 8px;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.7px;
+        }
+
+        .summary-cell strong {
+            display: block;
+            margin-top: 3px;
+            color: #f2fff5;
+            font-size: 13px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        #site-table {
+            margin-top: 10px;
+            border: 1px solid rgba(147, 161, 151, 0.2);
+            border-radius: var(--radius);
+            overflow: hidden;
+        }
+
+        .site-row {
+            display: grid;
+            grid-template-columns: minmax(140px, 1.2fr) 72px 118px;
+            gap: 1px;
+            background: rgba(147, 161, 151, 0.12);
+            border-top: 1px solid rgba(147, 161, 151, 0.13);
+        }
+
+        .site-row:first-child {
+            border-top: 0;
+        }
+
+        .site-row>div {
+            min-width: 0;
+            background: rgba(8, 11, 11, 0.52);
+            padding: 7px 8px;
+            font-size: 10px;
+        }
+
+        .site-name {
+            color: #eefbf1;
+            font-weight: 800;
+        }
+
+        .site-note {
+            display: block;
+            margin-top: 2px;
+            color: var(--muted);
+            font-size: 9px;
+            font-weight: 600;
+        }
+
+        .bar {
+            position: relative;
+            height: 8px;
+            margin-top: 3px;
+            overflow: hidden;
+            border-radius: 999px;
+            background: rgba(147, 161, 151, 0.18);
+        }
+
+        .bar span {
+            position: absolute;
+            inset: 0 auto 0 0;
+            width: 0;
+            border-radius: inherit;
+            background: linear-gradient(90deg, var(--orange), var(--yellow), var(--green));
+        }
+
+        #season-panel {
+            right: 16px;
+            bottom: calc(var(--rail-height) + 16px);
+            width: min(340px, calc(100vw - 32px));
+            aspect-ratio: 16 / 11;
+        }
+
+        .panel-label {
+            position: absolute;
+            top: 8px;
+            left: 10px;
+            z-index: 2;
+            color: #a5c2ae;
+            font-size: 9px;
+            font-weight: 850;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            pointer-events: none;
+        }
+
+        #season-canvas {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+        }
+
+        #season-info {
+            position: absolute;
+            left: 10px;
+            right: 10px;
+            bottom: 9px;
+            z-index: 2;
+            color: rgba(237, 244, 239, 0.85);
+            font-size: 10px;
+            line-height: 1.35;
+            pointer-events: none;
+            text-shadow: none;
+        }
+
+        #control-rail {
+            position: absolute;
+            right: 0;
+            bottom: 0;
+            left: 0;
+            z-index: 20;
+            display: grid;
+            grid-template-columns: minmax(240px, 0.8fr) minmax(380px, 1.25fr) minmax(420px, 1.45fr);
+            gap: 1px;
+            max-height: 48vh;
+            overflow: hidden;
+            border-top: 1px solid var(--line);
+            background: rgba(147, 161, 151, 0.16);
+            box-shadow: none;
+        }
+
+        .control-section {
+            min-width: 0;
+            min-height: 0;
+            overflow: auto;
+            background: var(--panel-strong);
+            padding: 12px;
+        }
+
+        .section-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            margin-bottom: 9px;
+        }
+
+        h2 {
+            color: #f1fff3;
+            font-size: 11px;
+            font-weight: 850;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .hint {
+            color: var(--muted);
+            font-size: 9px;
+        }
+
+        .toggle-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 8px;
+            margin-bottom: 12px;
+        }
+
+        .toggle-btn,
+        .play-btn,
+        .mini-btn {
+            min-height: 32px;
+            border: 1px solid rgba(147, 161, 151, 0.25);
+            border-radius: 7px;
+            background: rgba(6, 9, 9, 0.45);
+            color: var(--muted);
+            cursor: pointer;
+            transition: border-color 140ms ease, background 140ms ease, color 140ms ease, transform 140ms ease;
+        }
+
+        .toggle-btn:hover,
+        .play-btn:hover,
+        .mini-btn:hover {
+            border-color: rgba(255, 216, 79, 0.6);
+            color: #f7fff7;
+        }
+
+        .toggle-btn.active,
+        .play-btn.active,
+        .mini-btn.active {
+            border-color: rgba(255, 216, 79, 0.72);
+            background: rgba(255, 216, 79, 0.12);
+            color: #fff4b7;
+            box-shadow: none;
+        }
+
+        .timeline-row,
+        .site-control,
+        .line-row,
+        .orbit-row {
+            display: grid;
+            align-items: center;
+            gap: 8px;
+            margin-top: 8px;
+        }
+
+        .timeline-row {
+            grid-template-columns: 74px minmax(120px, 1fr) 92px;
+        }
+
+        .playback-row {
+            display: grid;
+            grid-template-columns: 60px 64px 48px minmax(110px, 1fr) 70px;
+            align-items: center;
+            gap: 8px;
+            margin-top: 10px;
+        }
+
+        label {
+            color: #b5c4b8;
+            font-size: 10px;
+            font-weight: 780;
+            text-transform: uppercase;
+            letter-spacing: 0.7px;
+        }
+
+        input[type="range"] {
+            width: 100%;
+            accent-color: var(--yellow);
+        }
+
+        input[type="number"],
+        input[type="text"] {
+            width: 100%;
+            min-width: 0;
+            min-height: 28px;
+            border: 1px solid rgba(147, 161, 151, 0.28);
+            border-radius: 6px;
+            background: rgba(4, 6, 6, 0.5);
+            color: var(--text);
+            padding: 4px 7px;
+        }
+
+        .date-wrap {
+            position: relative;
+        }
+
+        .season-marks {
+            position: absolute;
+            right: 7px;
+            bottom: -16px;
+            left: 0;
+            height: 18px;
+            pointer-events: none;
+        }
+
+        .season-mark {
+            position: absolute;
+            bottom: 0;
+            transform: translateX(-50%);
+            color: #9fb0a7;
+            font-size: 8px;
+            line-height: 1;
+            white-space: nowrap;
+            text-shadow: none;
+        }
+
+        .season-mark::before {
+            content: "";
+            display: block;
+            width: 1px;
+            height: 7px;
+            margin: 0 auto 2px;
+            background: var(--yellow);
+            opacity: 0.9;
+        }
+
+        .value-pill {
+            min-height: 28px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: 1px solid rgba(147, 161, 151, 0.22);
+            border-radius: 6px;
+            color: #eefaf0;
+            background: rgba(6, 9, 9, 0.42);
+            font-size: 10px;
+            font-weight: 750;
+            text-align: center;
+        }
+
+        .site-control {
+            grid-template-columns: 28px minmax(132px, 1fr);
+            padding: 8px 0;
+            border-top: 1px solid rgba(147, 161, 151, 0.13);
+        }
+
+        .site-control:first-of-type {
+            border-top: 0;
+        }
+
+        .site-control input[type="checkbox"] {
+            width: 17px;
+            height: 17px;
+            accent-color: var(--yellow);
+        }
+
+        .site-control .site-label {
+            min-width: 0;
+            color: #edf7ee;
+            font-size: 11px;
+            font-weight: 820;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .site-control .site-label span {
+            display: block;
+            margin-top: 1px;
+            color: var(--muted);
+            font-size: 9px;
+            font-weight: 620;
+        }
+
+        .lines-head,
+        .line-row {
+            display: grid;
+            grid-template-columns: 30px minmax(158px, 1fr) minmax(116px, 0.8fr) 66px;
+            gap: 8px;
+        }
+
+        .lines-head {
+            margin-bottom: 5px;
+            color: var(--dim);
+            font-size: 8px;
+            font-weight: 850;
+            text-transform: uppercase;
+            letter-spacing: 0.7px;
+        }
+
+        .line-row {
+            padding: 6px 0;
+            border-top: 1px solid rgba(147, 161, 151, 0.13);
+        }
+
+        .line-row:first-of-type {
+            border-top: 0;
+        }
+
+        .line-row input[type="checkbox"] {
+            width: 17px;
+            height: 17px;
+            accent-color: var(--yellow);
+        }
+
+        .line-name {
+            min-width: 0;
+            color: #e8f5ea;
+            font-size: 10px;
+            font-weight: 760;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .line-distance {
+            color: var(--muted);
+            font-size: 9px;
+        }
+
+        .eff-wrap {
+            display: grid;
+            grid-template-columns: minmax(70px, 1fr) 40px;
+            gap: 6px;
+            align-items: center;
+        }
+
+        .eff-value {
+            color: #fff1a3;
+            font-size: 10px;
+            font-weight: 800;
+            text-align: right;
+        }
+
+        .orbit-row {
+            grid-template-columns: 74px minmax(120px, 1fr) 70px;
+        }
+
+        #error-log {
+            position: absolute;
+            right: 12px;
+            bottom: calc(var(--rail-height) + 12px);
+            z-index: 99;
+            display: none;
+            max-width: min(760px, calc(100vw - 24px));
+            max-height: 44vh;
+            overflow: auto;
+            padding: 10px;
+            border: 1px solid rgba(255, 111, 112, 0.42);
+            border-radius: var(--radius);
+            background: rgba(37, 7, 9, 0.9);
+            color: #ffd9db;
+            font-size: 11px;
+            white-space: pre-wrap;
+        }
+
+        @media (max-width: 1180px) {
+            #control-rail {
+                grid-template-columns: 1fr 1fr;
+            }
+
+            .control-section.lines {
+                grid-column: 1 / -1;
+                max-height: 210px;
+            }
+        }
+
+        @media (max-width: 760px) {
+            :root {
+                --rail-height: 58vh;
+            }
+
+            .system-summary {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+
+            #analysis-panel {
+                top: 8px;
+                left: 8px;
+                width: calc(100vw - 16px);
+                max-height: calc(100vh - var(--rail-height) - 16px);
+            }
+
+            .plot-box canvas {
+                height: 150px;
+            }
+
+            #season-panel {
+                display: none;
+            }
+
+            #control-rail {
+                grid-template-columns: 1fr;
+                overflow: auto;
+            }
+
+            .control-section,
+            .control-section.lines {
+                max-height: none;
+            }
+
+            .timeline-row,
+            .playback-row,
+            .site-control,
+            .orbit-row,
+            .lines-head,
+            .line-row {
+                grid-template-columns: 1fr;
+            }
+
+            .lines-head {
+                display: none;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div id="app">
+        <div id="view3d"></div>
+
+        <div id="analysis-panel">
+            <div class="analysis-title">
+                <strong>Energy Analysis</strong>
+            </div>
+            <div class="plot-grid">
+                <div class="plot-box">
+                    <div class="plot-label">Daily Power <span id="daily-plot-note">--</span></div>
+                    <canvas id="daily-plot"></canvas>
+                </div>
+                <div class="plot-box">
+                    <div class="plot-label">Seasonal Daily Mean <span id="season-plot-note">--</span></div>
+                    <canvas id="season-plot"></canvas>
+                </div>
+            </div>
+            <div class="system-summary">
+                <div class="summary-cell"><span>Raw Solar</span><strong id="summary-raw">--</strong></div>
+                <div class="summary-cell"><span>System Output</span><strong id="summary-system">--</strong></div>
+                <div class="summary-cell"><span>Line Loss</span><strong id="summary-loss">--</strong></div>
+            </div>
+            <div id="site-table"></div>
+        </div>
+
+        <div id="season-panel">
+            <div class="panel-label">Season Orbit 3D (not to scale)</div>
+            <canvas id="season-canvas"></canvas>
+            <div id="season-info"></div>
+        </div>
+
+        <div id="control-rail">
+            <section class="control-section">
+                <div class="section-head">
+                    <h2>Scenario</h2>
+                </div>
+                <div class="toggle-grid">
+                    <button class="toggle-btn active" id="toggle-sites">Single-Axis Sites</button>
+                    <button class="toggle-btn active" id="toggle-sun-sync">SSO Sun-Track</button>
+                    <button class="toggle-btn active" id="toggle-lines">Transmission</button>
+                    <button class="toggle-btn active" id="toggle-analysis">Energy Analysis</button>
+                </div>
+
+                <div class="timeline-row">
+                    <label for="date-slider">Date</label>
+                    <div class="date-wrap">
+                        <input id="date-slider" type="range" min="0" max="364" step="1" value="171">
+                        <div class="season-marks" id="season-marks"></div>
+                    </div>
+                    <div class="value-pill" id="date-label">--</div>
+                </div>
+
+                <div class="timeline-row">
+                    <label for="time-slider">UTC Time</label>
+                    <input id="time-slider" type="range" min="0" max="86399" step="1" value="43200">
+                    <input id="time-input" type="text" value="12:00:00" aria-label="UTC time">
+                </div>
+
+                <div class="playback-row">
+                    <button class="play-btn" id="play-btn">Play</button>
+                    <button class="play-btn active" id="pause-btn">Pause</button>
+                    <label for="rate-slider">Rate</label>
+                    <input id="rate-slider" type="range" min="0.1" max="180" step="0.1" value="30">
+                    <input id="rate-input" type="number" min="0.1" max="180" step="0.1" value="30" aria-label="Simulation minutes per second">
+                </div>
+
+                <div class="orbit-row">
+                    <label for="sun-sync-alt">Orbit Alt</label>
+                    <input id="sun-sync-alt" type="range" min="450" max="2000" step="10" value="700">
+                    <input id="sun-sync-alt-num" type="number" min="450" max="2000" step="10" value="700">
+                </div>
+            </section>
+
+            <section class="control-section">
+                <div class="section-head">
+                    <h2>Sites</h2>
+                    <span class="hint">NASA solar resource</span>
+                </div>
+                <div id="site-controls"></div>
+            </section>
+
+            <section class="control-section lines">
+                <div class="section-head">
+                    <h2>Transmission Lines</h2>
+                </div>
+                <div class="lines-head">
+                    <span>On</span>
+                    <span>Sites</span>
+                    <span>Efficiency</span>
+                    <span>Distance</span>
+                </div>
+                <div id="line-controls"></div>
+            </section>
+        </div>
+
+        <pre id="error-log"></pre>
+    </div>
+
+    <script src="vendor/three.min.js"></script>
+    <script src="vendor/OrbitControls.js"></script>
+    <script src="vendor/earth-day-data.js"></script>
+    <script>
+        (() => {
+            "use strict";
+
+            const DEG = Math.PI / 180;
+            const TWO_PI = Math.PI * 2;
+            const EARTH_RADIUS_KM = 6378.137;
+            const EARTH_SCENE_RADIUS = 5;
+            const SOLAR_DAY = 86400;
+            const YEAR_DAYS = 365;
+            const OBLIQUITY = 23.43928 * DEG;
+            const VERNAL_EQUINOX_DAY = 79;
+            const SUN_DISTANCE = 210;
+            const PANEL_MAX_TILT = 45 * DEG;
+            const TRACKER_MAX_ROTATION = 45 * DEG;
+            const BASE_POWER_DENSITY_GW = 1;
+            const SYSTEM_MAX_GW = 1000;
+            const SOLAR_INPUT_W_M2 = 1361;
+            const MU = 398600.4418;
+            const J2 = 1.08262668e-3;
+            const SUN_YEAR_RATE = TWO_PI / (365.2422 * SOLAR_DAY);
+            const SSO_PHASE = 0.2;
+            const NORTH = new THREE.Vector3(0, 1, 0);
+            const UP = new THREE.Vector3(0, 0, 1);
+            const EAST = new THREE.Vector3(1, 0, 0);
+            const X_AXIS = new THREE.Vector3(1, 0, 0);
+            const EQ_TO_ECLIPTIC = new THREE.Quaternion().setFromAxisAngle(X_AXIS, OBLIQUITY);
+
+            const months = [
+                ["Jan", 31], ["Feb", 28], ["Mar", 31], ["Apr", 30],
+                ["May", 31], ["Jun", 30], ["Jul", 31], ["Aug", 31],
+                ["Sep", 30], ["Oct", 31], ["Nov", 30], ["Dec", 31]
+            ];
+            const monthMidpoints = (() => {
+                let elapsed = 0;
+                return months.map(([, days]) => {
+                    const midpoint = elapsed + days / 2;
+                    elapsed += days;
+                    return midpoint;
+                });
+            })();
+
+            const seasons = [
+                { day: 79, label: "Mar Eq", full: "March equinox", emoji: "🌱" },
+                { day: 171, label: "Jun Sol", full: "June solstice", emoji: "☀️" },
+                { day: 265, label: "Sep Eq", full: "September equinox", emoji: "🍂" },
+                { day: 355, label: "Dec Sol", full: "December solstice", emoji: "❄️" }
+            ];
+
+            // NASA POWER monthly climatology, 2001-2020 mean surface shortwave solar energy (kWh/m2/day).
+            const siteDefs = [
+                { id: "westSahara", name: "West Sahara", lat: 24.2, lon: -13.1, capacity: 38, allSkyMonthly: [4.5756, 5.4576, 6.5434, 7.2850, 7.7743, 7.6865, 7.3279, 6.9209, 6.1925, 5.4144, 4.6870, 4.1810], clearSkyMonthly: [4.8569, 5.7468, 6.7838, 7.5828, 7.9942, 7.8756, 7.4796, 7.1767, 6.6113, 5.8169, 5.0021, 4.4947], color: 0xffc15a, active: true },
+                { id: "eastSahara", name: "Saudi Arabia", lat: 28.4, lon: 36.6, capacity: 40, allSkyMonthly: [4.1918, 5.1806, 6.4025, 7.3198, 7.9183, 8.4950, 8.2236, 7.6226, 6.7721, 5.5145, 4.4374, 3.9019], clearSkyMonthly: [4.5144, 5.4852, 6.7054, 7.6498, 8.2253, 8.5466, 8.2610, 7.6817, 6.8376, 5.6707, 4.6598, 4.1441], color: 0xffd84f, active: true },
+                { id: "gobi", name: "Gobi Desert", lat: 42.6, lon: 105.3, capacity: 34, allSkyMonthly: [2.4643, 3.6029, 5.0042, 6.2758, 7.0517, 6.9454, 6.5242, 6.0418, 5.1598, 4.0810, 2.7461, 2.1641], clearSkyMonthly: [2.8169, 4.0231, 5.6621, 7.1522, 8.1655, 8.3186, 7.9442, 7.1179, 5.8778, 4.3788, 3.0377, 2.4744], color: 0xe8c66a, active: true },
+                { id: "northOutback", name: "Outback Desert", lat: -21.2, lon: 119.7, capacity: 36, allSkyMonthly: [7.4280, 7.0906, 6.4315, 5.7002, 4.8242, 4.3558, 4.6982, 5.8207, 6.8914, 7.6015, 8.0779, 8.0016], clearSkyMonthly: [8.4965, 8.0810, 7.2674, 6.2302, 5.2819, 4.7870, 5.0460, 5.9832, 7.1014, 8.0134, 8.5999, 8.7134], color: 0xf89d45, active: true },
+                { id: "arizona", name: "Arizona", lat: 31.8, lon: -113.5, capacity: 26, allSkyMonthly: [3.7402, 4.7160, 6.1298, 7.4662, 8.1994, 8.3431, 7.5530, 7.1134, 6.2537, 5.1595, 3.9622, 3.3842], clearSkyMonthly: [4.1652, 5.2702, 6.6247, 7.8206, 8.5046, 8.6357, 8.0909, 7.5041, 6.6079, 5.4953, 4.3574, 3.8136], color: 0xffb35a, active: true },
+                { id: "atacama", name: "Atacama Desert", lat: -23.6, lon: -69.2, capacity: 32, allSkyMonthly: [8.9666, 8.3746, 7.5881, 6.3614, 5.2310, 4.6896, 4.9493, 5.9717, 7.2516, 8.3856, 9.1505, 9.3317], clearSkyMonthly: [9.2309, 8.6482, 7.7141, 6.5088, 5.4134, 4.8768, 5.1514, 6.1231, 7.3781, 8.5222, 9.2746, 9.4906], color: 0xffd86f, active: true },
+                { id: "namibia", name: "Southern Namibia", lat: -26.8, lon: 16.6, capacity: 30, allSkyMonthly: [8.5279, 7.6915, 6.8270, 5.6388, 4.6591, 4.1729, 4.4566, 5.3942, 6.5714, 7.7230, 8.6734, 8.9443], clearSkyMonthly: [9.0814, 8.3820, 7.3212, 5.9950, 4.8650, 4.3354, 4.5886, 5.5694, 6.8167, 8.1110, 9.0665, 9.3802], color: 0xffb96a, active: true }
+            ];
+
+            const logicalLinePairs = [
+                "westSahara-eastSahara",
+                "westSahara-namibia",
+                "westSahara-arizona",
+                "eastSahara-namibia",
+                "eastSahara-gobi",
+                "gobi-northOutback",
+                "gobi-arizona",
+                "atacama-arizona",
+                "atacama-namibia"
+            ];
+
+            const state = {
+                day: 171,
+                timeSec: 12 * 3600,
+                playing: false,
+                rate: 30,
+                showSites: true,
+                showLines: true,
+                showSunSync: true,
+                showAnalysis: true,
+                sunSyncAltKm: 700,
+                sites: siteDefs.map((site) => ({ ...site })),
+                lines: [],
+                installedCapacities: {},
+                capacityPlanKey: ""
+            };
+
+            const elements = {
+                view: document.getElementById("view3d"),
+                controlRail: document.getElementById("control-rail"),
+                analysisPanel: document.getElementById("analysis-panel"),
+                dailyPlot: document.getElementById("daily-plot"),
+                seasonPlot: document.getElementById("season-plot"),
+                dailyPlotNote: document.getElementById("daily-plot-note"),
+                seasonPlotNote: document.getElementById("season-plot-note"),
+                siteTable: document.getElementById("site-table"),
+                seasonCanvas: document.getElementById("season-canvas"),
+                seasonInfo: document.getElementById("season-info"),
+                seasonMarks: document.getElementById("season-marks"),
+                siteControls: document.getElementById("site-controls"),
+                lineControls: document.getElementById("line-controls"),
+                toggleSites: document.getElementById("toggle-sites"),
+                toggleSunSync: document.getElementById("toggle-sun-sync"),
+                toggleLines: document.getElementById("toggle-lines"),
+                toggleAnalysis: document.getElementById("toggle-analysis"),
+                dateSlider: document.getElementById("date-slider"),
+                dateLabel: document.getElementById("date-label"),
+                timeSlider: document.getElementById("time-slider"),
+                timeInput: document.getElementById("time-input"),
+                playBtn: document.getElementById("play-btn"),
+                pauseBtn: document.getElementById("pause-btn"),
+                rateSlider: document.getElementById("rate-slider"),
+                rateInput: document.getElementById("rate-input"),
+                sunSyncAlt: document.getElementById("sun-sync-alt"),
+                sunSyncAltNum: document.getElementById("sun-sync-alt-num"),
+                summaryRaw: document.getElementById("summary-raw"),
+                summarySystem: document.getElementById("summary-system"),
+                summaryLoss: document.getElementById("summary-loss"),
+                errorLog: document.getElementById("error-log")
+            };
+
+            const scene = new THREE.Scene();
+            scene.fog = new THREE.FogExp2(0x171717, 0.004);
+
+            const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 500);
+            camera.position.set(11, 7.5, 13);
+
+            const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+            renderer.setClearColor(0x171717, 1);
+            renderer.outputEncoding = THREE.sRGBEncoding;
+            renderer.toneMapping = THREE.ACESFilmicToneMapping;
+            renderer.toneMappingExposure = 0.9;
+            elements.view.appendChild(renderer.domElement);
+
+            const controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.075;
+            controls.enablePan = false;
+            controls.minDistance = 7;
+            controls.maxDistance = 55;
+
+            const ambient = new THREE.AmbientLight(0x1c221e, 0.25);
+            scene.add(ambient);
+
+            const hemi = new THREE.HemisphereLight(0xbdd5c3, 0x17120d, 0.34);
+            scene.add(hemi);
+
+            const sunLight = new THREE.DirectionalLight(0xf8fbff, 1.62);
+            sunLight.target.position.set(0, 0, 0);
+            scene.add(sunLight);
+            scene.add(sunLight.target);
+
+            const sunGroup = new THREE.Group();
+            scene.add(sunGroup);
+            const sunMesh = new THREE.Mesh(
+                new THREE.SphereGeometry(1.2, 48, 24),
+                new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false })
+            );
+            sunGroup.add(sunMesh);
+
+            const earthGroup = new THREE.Group();
+            scene.add(earthGroup);
+
+            const textureLoader = new THREE.TextureLoader();
+            const earthMaterial = new THREE.MeshPhongMaterial({
+                color: 0x6f8796,
+                specular: 0x101615,
+                shininess: 7
+            });
+            const earth = new THREE.Mesh(
+                new THREE.SphereGeometry(EARTH_SCENE_RADIUS, 128, 96),
+                earthMaterial
+            );
+            earthGroup.add(earth);
+            textureLoader.load(window.EARTH_DAY_TEXTURE_DATA || "vendor/earth-day.jpg", (texture) => {
+                texture.encoding = THREE.sRGBEncoding;
+                earthMaterial.map = texture;
+                earthMaterial.color.setHex(0xd2dce6);
+                earthMaterial.needsUpdate = true;
+            }, undefined, () => {
+                earthMaterial.color.setHex(0x466f83);
+                earthMaterial.needsUpdate = true;
+            });
+
+            earthGroup.add(makeCircleLine(EARTH_SCENE_RADIUS * 1.006, 0xffffff, 0.08, "equator"));
+            earthGroup.add(makeLatLonGrid());
+            const sunVectorLine = makeLine([new THREE.Vector3(), new THREE.Vector3()], 0xeaf7ff, 0.72);
+            sunVectorLine.material.depthWrite = false;
+            scene.add(sunVectorLine);
+            addStars();
+
+            state.lines = createAllLines();
+
+            const siteMeshes = new Map();
+            const lineMeshes = new Map();
+            for (const site of state.sites) {
+                const item = createSiteMesh(site);
+                siteMeshes.set(site.id, item);
+                earthGroup.add(item.root);
+            }
+            for (const line of state.lines) {
+                const item = createLineMesh(line);
+                lineMeshes.set(line.id, item);
+                earthGroup.add(item.root);
+            }
+
+            const sunSync = createSunSync();
+            scene.add(sunSync.root);
+            scene.add(sunSync.orbit);
+
+            const seasonInset = createSeasonInset();
+
+            let analysisCacheKey = "";
+            let analysisCache = null;
+
+            function showError(error) {
+                elements.errorLog.style.display = "block";
+                elements.errorLog.textContent += `${error.message || error}\n${error.stack || ""}\n`;
+            }
+
+            function addStars() {
+                const count = 1800;
+                const positions = new Float32Array(count * 3);
+                for (let i = 0; i < count; i++) {
+                    const r = 110 + Math.random() * 175;
+                    const theta = Math.random() * TWO_PI;
+                    const u = Math.random() * 2 - 1;
+                    const root = Math.sqrt(1 - u * u);
+                    positions[i * 3] = r * root * Math.cos(theta);
+                    positions[i * 3 + 1] = r * u;
+                    positions[i * 3 + 2] = r * root * Math.sin(theta);
+                }
+                const geometry = new THREE.BufferGeometry();
+                geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+                scene.add(new THREE.Points(
+                    geometry,
+                    new THREE.PointsMaterial({
+                        color: 0xeaf7ef,
+                        size: 0.12,
+                        sizeAttenuation: true,
+                        transparent: true,
+                        opacity: 0.7
+                    })
+                ));
+            }
+
+            function makeGlowTexture() {
+                const canvas = document.createElement("canvas");
+                canvas.width = 128;
+                canvas.height = 128;
+                const ctx = canvas.getContext("2d");
+                const grad = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+                grad.addColorStop(0, "rgba(255,255,255,1)");
+                grad.addColorStop(0.2, "rgba(245,250,255,0.78)");
+                grad.addColorStop(0.55, "rgba(190,220,255,0.22)");
+                grad.addColorStop(1, "rgba(190,220,255,0)");
+                ctx.fillStyle = grad;
+                ctx.fillRect(0, 0, 128, 128);
+                return new THREE.CanvasTexture(canvas);
+            }
+
+            function makeLine(points, color, opacity, width = 1) {
+                const geometry = new THREE.BufferGeometry().setFromPoints(points);
+                const material = new THREE.LineBasicMaterial({
+                    color,
+                    transparent: opacity < 1,
+                    opacity,
+                    linewidth: width
+                });
+                return new THREE.Line(geometry, material);
+            }
+
+            function makeCircleLine(radius, color, opacity, plane) {
+                const points = [];
+                const steps = 240;
+                for (let i = 0; i <= steps; i++) {
+                    const a = i / steps * TWO_PI;
+                    if (plane === "equator") points.push(new THREE.Vector3(Math.cos(a) * radius, 0, Math.sin(a) * radius));
+                    else points.push(new THREE.Vector3(Math.cos(a) * radius, Math.sin(a) * radius, 0));
+                }
+                return makeLine(points, color, opacity);
+            }
+
+            function makeLatLonGrid() {
+                const group = new THREE.Group();
+                for (let lat = -60; lat <= 60; lat += 30) {
+                    const points = [];
+                    for (let i = 0; i <= 180; i++) {
+                        const lon = -180 + i * 2;
+                        points.push(latLonToVector(lat, lon, EARTH_SCENE_RADIUS * 1.007));
+                    }
+                    group.add(makeLine(points, 0xcbd9cb, 0.035));
+                }
+                for (let lon = -150; lon <= 180; lon += 30) {
+                    const points = [];
+                    for (let i = 0; i <= 120; i++) {
+                        const lat = -90 + i * 1.5;
+                        points.push(latLonToVector(lat, lon, EARTH_SCENE_RADIUS * 1.007));
+                    }
+                    group.add(makeLine(points, 0xcbd9cb, 0.025));
+                }
+                return group;
+            }
+
+            function latLonToVector(lat, lon, radius = EARTH_SCENE_RADIUS) {
+                const phi = lat * DEG;
+                const lambda = lon * DEG;
+                const cosPhi = Math.cos(phi);
+                return new THREE.Vector3(
+                    radius * cosPhi * Math.cos(lambda),
+                    radius * Math.sin(phi),
+                    -radius * cosPhi * Math.sin(lambda)
+                );
+            }
+
+            function localBasis(lat, lon) {
+                const up = latLonToVector(lat, lon, 1).normalize();
+                const east = new THREE.Vector3(-Math.sin(lon * DEG), 0, -Math.cos(lon * DEG)).normalize();
+                const north = new THREE.Vector3().crossVectors(up, east).normalize();
+                return { east, north, up };
+            }
+
+            function quaternionFromUp(up, north) {
+                const matrix = new THREE.Matrix4().makeBasis(
+                    north.clone().cross(up).normalize(),
+                    north.clone().normalize(),
+                    up.clone().normalize()
+                );
+                return new THREE.Quaternion().setFromRotationMatrix(matrix);
+            }
+
+            function quaternionFromBasis(xAxis, yAxis, zAxis) {
+                return new THREE.Quaternion().setFromRotationMatrix(
+                    new THREE.Matrix4().makeBasis(xAxis, yAxis, zAxis)
+                );
+            }
+
+            function quaternionFromNormalAndYAxis(normal, preferredY) {
+                const zAxis = normal.clone().normalize();
+                let yAxis = preferredY.clone().sub(zAxis.clone().multiplyScalar(preferredY.dot(zAxis)));
+                if (yAxis.lengthSq() < 1e-6) {
+                    yAxis = new THREE.Vector3(0, 1, 0).sub(zAxis.clone().multiplyScalar(zAxis.y));
+                }
+                if (yAxis.lengthSq() < 1e-6) yAxis = new THREE.Vector3(1, 0, 0);
+                yAxis.normalize();
+                const xAxis = new THREE.Vector3().crossVectors(yAxis, zAxis).normalize();
+                return quaternionFromBasis(xAxis, yAxis, zAxis);
+            }
+
+            function createSiteMesh(site) {
+                const basis = localBasis(site.lat, site.lon);
+                const root = new THREE.Group();
+                root.position.copy(latLonToVector(site.lat, site.lon, EARTH_SCENE_RADIUS + 0.055));
+                root.quaternion.copy(quaternionFromUp(basis.up, basis.north));
+                root.userData.siteId = site.id;
+
+                const markerMaterial = new THREE.MeshStandardMaterial({
+                    color: site.color,
+                    emissive: 0x000000,
+                    emissiveIntensity: 0,
+                    metalness: 0.05,
+                    roughness: 0.45
+                });
+                const marker = new THREE.Mesh(new THREE.SphereGeometry(0.085, 22, 14), markerMaterial);
+                marker.position.z = 0.035;
+
+                const panelPivot = new THREE.Group();
+                panelPivot.position.z = 0.14;
+                const panel = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.38, 0.22, 0.026),
+                    new THREE.MeshStandardMaterial({
+                        color: 0x163f50,
+                        emissive: 0x061a20,
+                        emissiveIntensity: 0.08,
+                        metalness: 0.25,
+                        roughness: 0.32
+                    })
+                );
+                const panelFrame = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.405, 0.245, 0.014),
+                    new THREE.MeshBasicMaterial({ color: 0x0a0c0c, transparent: true, opacity: 0.75 })
+                );
+                panelFrame.position.z = -0.018;
+                panelPivot.add(panelFrame, panel);
+
+                const mast = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.014, 0.014, 0.18, 10),
+                    new THREE.MeshStandardMaterial({ color: 0x66736b, roughness: 0.55 })
+                );
+                mast.rotation.x = Math.PI / 2;
+                mast.position.z = 0.07;
+
+                const label = makeSiteLabel(site.name);
+                label.position.set(0, 0.18, 0.32);
+
+                root.add(marker, mast, panelPivot, label);
+                return { root, marker, markerMaterial, panelPivot, panel, label, basis };
+            }
+
+            function makeSiteLabel(name) {
+                const canvas = document.createElement("canvas");
+                canvas.width = 256;
+                canvas.height = 64;
+                const ctx = canvas.getContext("2d");
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                ctx.font = "700 24px Segoe UI, sans-serif";
+                ctx.textAlign = "center";
+                ctx.textBaseline = "middle";
+                ctx.shadowColor = "rgba(0,0,0,0.9)";
+                ctx.shadowBlur = 8;
+                ctx.fillStyle = "#eef8ef";
+                ctx.fillText(name, 128, 31);
+                const texture = new THREE.CanvasTexture(canvas);
+                texture.encoding = THREE.sRGBEncoding;
+                const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
+                    map: texture,
+                    transparent: true,
+                    opacity: 0.9,
+                    depthWrite: false
+                }));
+                sprite.scale.set(1.2, 0.3, 1);
+                return sprite;
+            }
+
+            function createAllLines() {
+                return logicalLinePairs.map((pair) => {
+                    const [aId, bId] = pair.split("-");
+                    const a = siteById(aId);
+                    const b = siteById(bId);
+                    const distance = greatCircleKm(a, b);
+                    return {
+                        id: pair,
+                        a: a.id,
+                        b: b.id,
+                        active: true,
+                        efficiency: defaultEfficiency(distance),
+                        distance
+                    };
+                });
+            }
+
+            function defaultEfficiency(distanceKm) {
+                return 0.95;
+            }
+
+            function greatCircleKm(a, b) {
+                const phi1 = a.lat * DEG;
+                const phi2 = b.lat * DEG;
+                const dPhi = (b.lat - a.lat) * DEG;
+                const dLambda = (b.lon - a.lon) * DEG;
+                const h = Math.sin(dPhi / 2) ** 2 + Math.cos(phi1) * Math.cos(phi2) * Math.sin(dLambda / 2) ** 2;
+                return EARTH_RADIUS_KM * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(Math.max(0, 1 - h)));
+            }
+
+            function createLineMesh(line) {
+                const a = siteById(line.a);
+                const b = siteById(line.b);
+                const points = greatCirclePoints(a, b, EARTH_SCENE_RADIUS + 0.075, 72);
+                const root = new THREE.Group();
+                const baseLine = makeLine(points, 0x65d8e9, 0.24);
+                const flowLine = makeLine(points, 0xffd84f, 0);
+                flowLine.material.depthWrite = false;
+                const arrows = new THREE.Group();
+                const arrowTexture = makeArrowTexture();
+                for (let i = 0; i < 10; i++) {
+                    const arrow = new THREE.Mesh(
+                        new THREE.PlaneGeometry(0.34, 0.15),
+                        new THREE.MeshBasicMaterial({
+                            map: arrowTexture,
+                            color: 0xffef92,
+                            transparent: true,
+                            opacity: 0,
+                            depthWrite: false,
+                            side: THREE.DoubleSide
+                        })
+                    );
+                    arrow.userData.offset = i / 10;
+                    arrows.add(arrow);
+                }
+                arrows.userData.pathPoints = points;
+                const distanceLabel = makeDistanceLabel(`${Math.round(line.distance).toLocaleString()} km | 0.0 GW`);
+                const midPoint = points[Math.floor(points.length / 2)].clone();
+                distanceLabel.position.copy(midPoint.normalize().multiplyScalar(EARTH_SCENE_RADIUS + 0.22));
+                root.add(baseLine, flowLine, arrows, distanceLabel);
+                return { root, baseLine, flowLine, arrows, distanceLabel };
+            }
+
+            function makeDistanceLabel(text) {
+                const canvas = document.createElement("canvas");
+                canvas.width = 256;
+                canvas.height = 48;
+                const ctx = canvas.getContext("2d");
+                const texture = new THREE.CanvasTexture(canvas);
+                texture.encoding = THREE.sRGBEncoding;
+                texture.minFilter = THREE.LinearFilter;
+                texture.generateMipmaps = false;
+                drawDistanceLabel(canvas, ctx, text);
+                const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
+                    map: texture,
+                    transparent: true,
+                    opacity: 0.92,
+                    depthWrite: false
+                }));
+                sprite.scale.set(1.08, 0.205, 1);
+                sprite.userData.canvas = canvas;
+                sprite.userData.ctx = ctx;
+                sprite.userData.text = text;
+                return sprite;
+            }
+
+            function updateDistanceLabel(sprite, text) {
+                if (sprite.userData.text === text) return;
+                sprite.userData.text = text;
+                drawDistanceLabel(sprite.userData.canvas, sprite.userData.ctx, text);
+                sprite.material.map.needsUpdate = true;
+            }
+
+            function drawDistanceLabel(canvas, ctx, text) {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                ctx.fillStyle = "rgba(7, 10, 10, 0.78)";
+                ctx.strokeStyle = "rgba(255, 216, 79, 0.48)";
+                ctx.lineWidth = 2;
+                const x = 8;
+                const y = 8;
+                const w = canvas.width - 16;
+                const h = canvas.height - 16;
+                const r = 8;
+                ctx.beginPath();
+                ctx.moveTo(x + r, y);
+                ctx.lineTo(x + w - r, y);
+                ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+                ctx.lineTo(x + w, y + h - r);
+                ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+                ctx.lineTo(x + r, y + h);
+                ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+                ctx.lineTo(x, y + r);
+                ctx.quadraticCurveTo(x, y, x + r, y);
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+                ctx.font = "800 18px Segoe UI, sans-serif";
+                ctx.textAlign = "center";
+                ctx.textBaseline = "middle";
+                ctx.fillStyle = "#fff2a8";
+                ctx.fillText(text, canvas.width / 2, canvas.height / 2 + 1);
+            }
+
+            function makeArrowTexture() {
+                const canvas = document.createElement("canvas");
+                canvas.width = 96;
+                canvas.height = 48;
+                const ctx = canvas.getContext("2d");
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                ctx.lineJoin = "round";
+                ctx.lineCap = "round";
+                ctx.strokeStyle = "rgba(255,242,170,0.98)";
+                ctx.lineWidth = 8;
+                ctx.beginPath();
+                ctx.moveTo(18, 12);
+                ctx.lineTo(58, 24);
+                ctx.lineTo(18, 36);
+                ctx.stroke();
+                ctx.strokeStyle = "rgba(101,216,233,0.88)";
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                ctx.moveTo(34, 12);
+                ctx.lineTo(74, 24);
+                ctx.lineTo(34, 36);
+                ctx.stroke();
+                const texture = new THREE.CanvasTexture(canvas);
+                texture.encoding = THREE.sRGBEncoding;
+                return texture;
+            }
+
+            function greatCirclePoints(a, b, radius, steps) {
+                const va = latLonToVector(a.lat, a.lon, 1).normalize();
+                const vb = latLonToVector(b.lat, b.lon, 1).normalize();
+                const omega = Math.acos(THREE.MathUtils.clamp(va.dot(vb), -1, 1));
+                const points = [];
+                for (let i = 0; i <= steps; i++) {
+                    const t = i / steps;
+                    let v;
+                    if (omega < 1e-5) {
+                        v = va.clone();
+                    } else {
+                        const s = Math.sin(omega);
+                        v = va.clone().multiplyScalar(Math.sin((1 - t) * omega) / s)
+                            .add(vb.clone().multiplyScalar(Math.sin(t * omega) / s));
+                    }
+                    points.push(v.normalize().multiplyScalar(radius));
+                }
+                return points;
+            }
+
+            function createSunSync() {
+                const root = new THREE.Group();
+                const body = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.18, 0.18, 0.26),
+                    new THREE.MeshStandardMaterial({
+                        color: 0xe6ece7,
+                        emissive: 0x191c19,
+                        metalness: 0.2,
+                        roughness: 0.35
+                    })
+                );
+                const wingMaterial = new THREE.MeshStandardMaterial({
+                    color: 0x194e5d,
+                    emissive: 0x06242b,
+                    emissiveIntensity: 0.14,
+                    roughness: 0.32,
+                    metalness: 0.2
+                });
+                const wingA = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.032, 0.18), wingMaterial);
+                const wingB = wingA.clone();
+                wingA.position.x = -0.35;
+                wingB.position.x = 0.35;
+                root.add(body, wingA, wingB);
+
+                const orbit = makeLine([new THREE.Vector3(), new THREE.Vector3()], 0x68d391, 0.55);
+                orbit.geometry.setAttribute("position", new THREE.BufferAttribute(new Float32Array(256 * 3), 3));
+                orbit.userData.points = 256;
+                return { root, orbit };
+            }
+
+            function makeSeasonLine(points, color, opacity, dashed = false, dashSize = 0.14, gapSize = 0.09) {
+                const geometry = new THREE.BufferGeometry().setFromPoints(points);
+                const material = dashed
+                    ? new THREE.LineDashedMaterial({ color, transparent: opacity < 1, opacity, dashSize, gapSize })
+                    : new THREE.LineBasicMaterial({ color, transparent: opacity < 1, opacity });
+                const line = new THREE.Line(geometry, material);
+                if (dashed) line.computeLineDistances();
+                return line;
+            }
+
+            function makeDynamicSeasonLine(pointCount, material) {
+                const geometry = new THREE.BufferGeometry();
+                const positions = new Float32Array(pointCount * 3);
+                geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3).setUsage(THREE.DynamicDrawUsage));
+                const line = new THREE.Line(geometry, material);
+                line.userData.pointCount = pointCount;
+                return line;
+            }
+
+            function setDynamicLinePoint(line, index, point) {
+                const attr = line.geometry.attributes.position;
+                attr.setXYZ(index, point.x, point.y, point.z);
+                attr.needsUpdate = true;
+            }
+
+            function makeTextSprite(text, color = "#d8e6f5", scale = 0.32) {
+                const canvas = document.createElement("canvas");
+                const ctx = canvas.getContext("2d");
+                const fontSize = 26;
+                ctx.font = `800 ${fontSize}px "Segoe UI Emoji", "Segoe UI", sans-serif`;
+                const metrics = ctx.measureText(text);
+                canvas.width = Math.ceil(metrics.width + 28);
+                canvas.height = 46;
+                ctx.font = `800 ${fontSize}px "Segoe UI Emoji", "Segoe UI", sans-serif`;
+                ctx.textBaseline = "middle";
+                ctx.fillStyle = "rgba(0,0,0,0.52)";
+                ctx.fillText(text, 15, canvas.height / 2 + 2);
+                ctx.fillStyle = color;
+                ctx.fillText(text, 14, canvas.height / 2);
+                const texture = new THREE.CanvasTexture(canvas);
+                texture.encoding = THREE.sRGBEncoding;
+                texture.minFilter = THREE.LinearFilter;
+                texture.generateMipmaps = false;
+                const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true, depthWrite: false }));
+                sprite.scale.set((canvas.width / canvas.height) * scale, scale, 1);
+                return sprite;
+            }
+
+            function createSeasonInset() {
+                const insetRenderer = new THREE.WebGLRenderer({
+                    canvas: elements.seasonCanvas,
+                    antialias: true,
+                    alpha: false,
+                    powerPreference: "high-performance"
+                });
+                insetRenderer.setClearColor(0x171717, 1);
+                insetRenderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+                insetRenderer.outputEncoding = THREE.sRGBEncoding;
+                insetRenderer.toneMapping = THREE.ACESFilmicToneMapping;
+                insetRenderer.toneMappingExposure = 1.06;
+
+                const insetScene = new THREE.Scene();
+                insetScene.fog = new THREE.FogExp2(0x171717, 0.055);
+
+                const insetCamera = new THREE.PerspectiveCamera(38, 1, 0.1, 80);
+                insetCamera.position.set(7.6, 4.8, 8.2);
+
+                const insetControls = new THREE.OrbitControls(insetCamera, insetRenderer.domElement);
+                insetControls.enableDamping = true;
+                insetControls.dampingFactor = 0.08;
+                insetControls.enablePan = false;
+                insetControls.rotateSpeed = 0.68;
+                insetControls.zoomSpeed = 0.62;
+                insetControls.minDistance = 3.2;
+                insetControls.maxDistance = 24;
+                insetControls.target.set(0, 0, 0);
+
+                insetScene.add(new THREE.AmbientLight(0x7b91aa, 0.065));
+                const insetSunLight = new THREE.PointLight(0xffffff, 4.2, 30, 1.25);
+                insetSunLight.position.set(0, 0, 0);
+                insetScene.add(insetSunLight);
+
+                const root = new THREE.Group();
+                insetScene.add(root);
+
+                const orbitRadius = 5.0;
+                const earthRadius = 0.42;
+                const orbitPoints = [];
+                for (let i = 0; i <= 360; i++) {
+                    const a = i / 360 * TWO_PI;
+                    orbitPoints.push(new THREE.Vector3(Math.cos(a) * orbitRadius, 0, Math.sin(a) * orbitRadius));
+                }
+                root.add(makeSeasonLine(orbitPoints, 0x48a4ff, 0.24));
+                root.add(makeSeasonLine(orbitPoints, 0xf2d64a, 0.72, true, 0.18, 0.12));
+
+                const highlightLine = makeDynamicSeasonLine(48, new THREE.LineBasicMaterial({
+                    color: 0xffe256,
+                    transparent: true,
+                    opacity: 0.98
+                }));
+                root.add(highlightLine);
+
+                const sunGroup = new THREE.Group();
+                root.add(sunGroup);
+                sunGroup.add(new THREE.Mesh(
+                    new THREE.SphereGeometry(0.34, 40, 28),
+                    new THREE.MeshBasicMaterial({ color: 0xffffff })
+                ));
+                const sunLabel = makeTextSprite("Sun", "#ffe398", 0.25);
+                sunLabel.position.set(0, 0.72, 0);
+                sunGroup.add(sunLabel);
+
+                for (const item of seasons) {
+                    const sun = eclipticSunDirectionForDay(item.day);
+                    const position = sun.multiplyScalar(-orbitRadius);
+                    const marker = new THREE.Mesh(
+                        new THREE.SphereGeometry(0.055, 12, 8),
+                        new THREE.MeshBasicMaterial({ color: 0xffe256 })
+                    );
+                    marker.position.copy(position);
+                    root.add(marker);
+                    const label = makeTextSprite(`${item.emoji} ${item.label}`, "#c9d9e9", 0.21);
+                    label.position.copy(position).add(new THREE.Vector3(0, 0.42, 0));
+                    root.add(label);
+                }
+
+                const earthGroupMini = new THREE.Group();
+                root.add(earthGroupMini);
+                const earthMini = new THREE.Mesh(
+                    new THREE.SphereGeometry(earthRadius, 32, 24),
+                    new THREE.MeshPhongMaterial({
+                        color: 0x4ca6ef,
+                        emissive: 0x00040a,
+                        shininess: 36,
+                        specular: 0xc8f5ff
+                    })
+                );
+                earthGroupMini.add(earthMini);
+
+                const earthAxis = equatorialToEcliptic(NORTH).normalize();
+                earthGroupMini.add(makeSeasonLine([
+                    earthAxis.clone().multiplyScalar(-earthRadius * 1.9),
+                    earthAxis.clone().multiplyScalar(earthRadius * 1.9)
+                ], 0x45e4ff, 0.95));
+
+                const equatorPoints = [];
+                for (let i = 0; i <= 160; i++) {
+                    equatorPoints.push(orbitPointFromNormal(earthAxis, i / 160 * TWO_PI).multiplyScalar(earthRadius * 1.08));
+                }
+                earthGroupMini.add(makeSeasonLine(equatorPoints, 0x9fd2ff, 0.36));
+
+                const earthSunLine = makeDynamicSeasonLine(2, new THREE.LineBasicMaterial({
+                    color: 0xffd45d,
+                    transparent: true,
+                    opacity: 0.48
+                }));
+                root.add(earthSunLine);
+
+                const satellitePointCount = 193;
+                const satelliteLine = makeDynamicSeasonLine(satellitePointCount, new THREE.LineDashedMaterial({
+                    color: 0xffef72,
+                    transparent: true,
+                    opacity: 0.96,
+                    dashSize: 0.12,
+                    gapSize: 0.075
+                }));
+                const satelliteMarker = new THREE.Mesh(
+                    new THREE.SphereGeometry(0.052, 12, 8),
+                    new THREE.MeshBasicMaterial({ color: 0xfff4a0 })
+                );
+                root.add(satelliteLine, satelliteMarker);
+
+                return {
+                    renderer: insetRenderer,
+                    scene: insetScene,
+                    camera: insetCamera,
+                    controls: insetControls,
+                    root,
+                    orbitRadius,
+                    earthRadius,
+                    earthGroup: earthGroupMini,
+                    highlightLine,
+                    earthSunLine,
+                    satelliteLine,
+                    satelliteMarker,
+                    satellitePointCount
+                };
+            }
+
+            function siteById(id) {
+                return state.sites.find((site) => site.id === id);
+            }
+
+            function isSiteActive(id) {
+                const site = siteById(id);
+                return Boolean(site && site.active);
+            }
+
+            function activeSiteIndices() {
+                const indices = [];
+                for (let i = 0; i < state.sites.length; i++) {
+                    if (state.sites[i].active) indices.push(i);
+                }
+                return indices;
+            }
+
+            function solarDeclination(day) {
+                return Math.asin(Math.sin(OBLIQUITY) * Math.sin(TWO_PI * (day - VERNAL_EQUINOX_DAY) / 365.2422));
+            }
+
+            function eclipticSunDirectionForDay(day) {
+                const a = TWO_PI * ((day - VERNAL_EQUINOX_DAY) / YEAR_DAYS);
+                return new THREE.Vector3(Math.cos(a), 0, -Math.sin(a)).normalize();
+            }
+
+            function equatorialToEcliptic(vector) {
+                const transformed = vector.clone().applyQuaternion(EQ_TO_ECLIPTIC);
+                transformed.z *= -1;
+                return transformed;
+            }
+
+            function orbitPointFromNormal(normal, u) {
+                const n = normal.clone().normalize();
+                const reference = Math.abs(n.y) < 0.92 ? NORTH : EAST;
+                const xAxis = new THREE.Vector3().crossVectors(reference, n).normalize();
+                const yAxis = new THREE.Vector3().crossVectors(n, xAxis).normalize();
+                return xAxis.multiplyScalar(Math.cos(u)).add(yAxis.multiplyScalar(Math.sin(u)));
+            }
+
+            function sunDirectionInEarthFrame(day, timeSec) {
+                const dec = solarDeclination(day);
+                const subsolarLon = -((timeSec / SOLAR_DAY) * 360 - 180);
+                return latLonToVector(dec / DEG, subsolarLon, 1).normalize();
+            }
+
+            function sunDirectionDisplay(day) {
+                return sunDirectionForDay(day).applyAxisAngle(NORTH, sunRightAscensionForDay(day)).normalize();
+            }
+
+            function sunDirectionForDay(day) {
+                const eclipticLongitude = TWO_PI * ((day - VERNAL_EQUINOX_DAY) / YEAR_DAYS);
+                return new THREE.Vector3(
+                    Math.cos(eclipticLongitude),
+                    Math.sin(OBLIQUITY) * Math.sin(eclipticLongitude),
+                    Math.cos(OBLIQUITY) * Math.sin(eclipticLongitude)
+                ).normalize();
+            }
+
+            function sunRightAscensionForDay(day) {
+                const sun = sunDirectionForDay(day);
+                return Math.atan2(sun.z, sun.x);
+            }
+
+            function earthRotationAngle(timeSec) {
+                return TWO_PI * ((timeSec - 12 * 3600) / SOLAR_DAY);
+            }
+
+            function displayFrameAngleForDay(day) {
+                return sunRightAscensionForDay(day);
+            }
+
+            function signedAngleAroundAxis(from, to, axis) {
+                const hinge = axis.clone().normalize();
+                const a = from.clone().sub(hinge.clone().multiplyScalar(from.dot(hinge)));
+                const b = to.clone().sub(hinge.clone().multiplyScalar(to.dot(hinge)));
+                if (a.lengthSq() < 1e-6 || b.lengthSq() < 1e-6) return 0;
+                a.normalize();
+                b.normalize();
+                return Math.atan2(hinge.dot(new THREE.Vector3().crossVectors(a, b)), a.dot(b));
+            }
+
+            function clampRotationFromBase(baseNormal, targetNormal, axis, maxAngle) {
+                const angle = signedAngleAroundAxis(baseNormal, targetNormal, axis);
+                const clamped = THREE.MathUtils.clamp(angle, -maxAngle, maxAngle);
+                return baseNormal.clone().applyAxisAngle(axis.clone().normalize(), clamped).normalize();
+            }
+
+            function singleAxisFlatHingeRoot() {
+                return NORTH.clone();
+            }
+
+            function singleAxisFlatNormalRoot(sunRoot, horizon) {
+                const baseNormal = UP.clone();
+                if (horizon <= 0.02) return baseNormal;
+                const hinge = singleAxisFlatHingeRoot();
+                const projected = sunRoot.clone().sub(hinge.clone().multiplyScalar(sunRoot.dot(hinge)));
+                if (projected.lengthSq() < 1e-6) return baseNormal;
+                return clampRotationFromBase(baseNormal, projected.normalize(), hinge, TRACKER_MAX_ROTATION);
+            }
+
+            function siteSolar(site, day = state.day, timeSec = state.timeSec, capacityGw = installedCapacity(site.id), resourceMode = "allSky") {
+                const lat = site.lat * DEG;
+                const lon = site.lon * DEG;
+                const dec = solarDeclination(day);
+                const localSolar = ((timeSec / SOLAR_DAY) + lon / TWO_PI + 1) % 1;
+                const hourAngle = TWO_PI * (localSolar - 0.5);
+                const up = Math.sin(lat) * Math.sin(dec) + Math.cos(lat) * Math.cos(dec) * Math.cos(hourAngle);
+                const east = -Math.cos(dec) * Math.sin(hourAngle);
+                const north = Math.cos(lat) * Math.sin(dec) - Math.sin(lat) * Math.cos(dec) * Math.cos(hourAngle);
+                const sunVec = new THREE.Vector3(east, north, up).normalize();
+                const panelNormal = singleAxisFlatNormalRoot(sunVec, up);
+                const incidence = up > 0 ? Math.max(0, sunVec.dot(panelNormal)) : 0;
+                const allSkyResource = allSkySolarResource(site, day);
+                const clearSkyResource = clearSkySolarResource(site, day);
+                const resourceFactor = resourceMode === "clearSky" ? 1 : solarResourceFactor(site, day);
+                const power = site.active ? capacityGw * BASE_POWER_DENSITY_GW * incidence * resourceFactor : 0;
+                return {
+                    up: Math.max(0, up),
+                    elevationDeg: Math.asin(THREE.MathUtils.clamp(up, -1, 1)) / DEG,
+                    incidence,
+                    weather: resourceFactor,
+                    allSkyResource,
+                    clearSkyResource,
+                    panelNormal,
+                    power,
+                    capacityGw,
+                    localHour: localSolar * 24
+                };
+            }
+
+            function installedCapacity(siteId) {
+                const site = siteById(siteId);
+                if (!site?.active) return 0;
+                return state.installedCapacities[siteId] ?? site.capacity;
+            }
+
+            function seasonalMonthlyValue(values, day = state.day) {
+                const series = values || Array(12).fill(0);
+                let x = ((day % YEAR_DAYS) + YEAR_DAYS) % YEAR_DAYS;
+                if (x < monthMidpoints[0]) x += YEAR_DAYS;
+                for (let i = 0; i < series.length; i++) {
+                    const start = monthMidpoints[i];
+                    const end = i === series.length - 1 ? monthMidpoints[0] + YEAR_DAYS : monthMidpoints[i + 1];
+                    if (x >= start && x <= end) {
+                        const t = (x - start) / (end - start);
+                        return THREE.MathUtils.lerp(series[i], series[(i + 1) % series.length], t);
+                    }
+                }
+                return series[0] || 0;
+            }
+
+            function allSkySolarResource(site, day = state.day) {
+                return THREE.MathUtils.clamp(seasonalMonthlyValue(site.allSkyMonthly, day), 0, 12);
+            }
+
+            function clearSkySolarResource(site, day = state.day) {
+                return THREE.MathUtils.clamp(seasonalMonthlyValue(site.clearSkyMonthly, day), 0.001, 12);
+            }
+
+            function solarResourceFactor(site, day = state.day) {
+                return THREE.MathUtils.clamp(allSkySolarResource(site, day) / clearSkySolarResource(site, day), 0.35, 1.05);
+            }
+
+            function activeLines() {
+                return state.lines.filter((line) => line.active && isSiteActive(line.a) && isSiteActive(line.b));
+            }
+
+            function bestPathEfficiencies() {
+                const n = state.sites.length;
+                const eff = Array.from({ length: n }, () => Array(n).fill(0));
+                for (let i = 0; i < n; i++) eff[i][i] = 1;
+                for (const line of activeLines()) {
+                    const i = state.sites.findIndex((site) => site.id === line.a);
+                    const j = state.sites.findIndex((site) => site.id === line.b);
+                    eff[i][j] = Math.max(eff[i][j], line.efficiency);
+                    eff[j][i] = Math.max(eff[j][i], line.efficiency);
+                }
+                for (let k = 0; k < n; k++) {
+                    for (let i = 0; i < n; i++) {
+                        for (let j = 0; j < n; j++) {
+                            eff[i][j] = Math.max(eff[i][j], eff[i][k] * eff[k][j]);
+                        }
+                    }
+                }
+                return eff;
+            }
+
+            function connectedComponents() {
+                const activeSites = state.sites.filter((site) => site.active);
+                const adjacency = new Map(activeSites.map((site) => [site.id, []]));
+                for (const line of activeLines()) {
+                    adjacency.get(line.a).push(line.b);
+                    adjacency.get(line.b).push(line.a);
+                }
+                const seen = new Set();
+                const components = [];
+                for (const site of activeSites) {
+                    if (seen.has(site.id)) continue;
+                    const stack = [site.id];
+                    const ids = [];
+                    seen.add(site.id);
+                    while (stack.length) {
+                        const id = stack.pop();
+                        ids.push(id);
+                        for (const next of adjacency.get(id)) {
+                            if (!seen.has(next)) {
+                                seen.add(next);
+                                stack.push(next);
+                            }
+                        }
+                    }
+                    components.push(ids);
+                }
+                return components;
+            }
+
+            function optimizeDispatch(day = state.day, timeSec = state.timeSec, capacities = state.installedCapacities, resourceMode = "allSky") {
+                const solar = state.sites.map((site) => siteSolar(site, day, timeSec, capacities[site.id] ?? installedCapacity(site.id), resourceMode));
+                const raw = solar.reduce((sum, sample) => sum + sample.power, 0);
+                const bestEff = bestPathEfficiencies();
+                const components = connectedComponents();
+                const delivered = Array(state.sites.length).fill(0);
+                const targets = Array(state.sites.length).fill(0);
+                let loss = 0;
+
+                for (const ids of components) {
+                    const indices = ids.map((id) => state.sites.findIndex((site) => site.id === id));
+                    const totalRaw = indices.reduce((sum, i) => sum + solar[i].power, 0);
+                    const high = indices.length ? Math.max(...indices.map((i) => solar[i].power)) + totalRaw / indices.length : 0;
+                    let lo = 0;
+                    let hi = high;
+                    for (let iter = 0; iter < 34; iter++) {
+                        const mid = (lo + hi) / 2;
+                        if (canServeTarget(mid, indices, solar, bestEff)) lo = mid;
+                        else hi = mid;
+                    }
+                    for (const i of indices) {
+                        delivered[i] = lo;
+                        targets[i] = lo;
+                    }
+                    loss += estimateLineLoss(lo, indices, solar, bestEff);
+                }
+
+                const system = delivered.reduce((sum, value) => sum + value, 0);
+                const activeIndices = activeSiteIndices();
+                const brightestIndex = activeIndices.length
+                    ? activeIndices.reduce((best, index) => solar[index].incidence > solar[best].incidence ? index : best, activeIndices[0])
+                    : 0;
+                return {
+                    solar,
+                    raw,
+                    delivered,
+                    targets,
+                    target: activeIndices.length ? system / activeIndices.length : 0,
+                    system,
+                    loss: Math.max(0, Math.min(raw, loss)),
+                    brightestIndex
+                };
+            }
+
+            function canServeTarget(target, indices, solar, bestEff) {
+                const surplus = indices.map((i) => ({ i, available: Math.max(0, solar[i].power - target) }));
+                const deficits = indices
+                    .map((i) => ({ i, need: Math.max(0, target - solar[i].power) }))
+                    .filter((item) => item.need > 1e-5);
+                for (const deficit of deficits) {
+                    let remaining = deficit.need;
+                    const donors = surplus
+                        .filter((item) => item.available > 1e-7 && bestEff[item.i][deficit.i] > 1e-5)
+                        .sort((a, b) => bestEff[b.i][deficit.i] - bestEff[a.i][deficit.i]);
+                    for (const donor of donors) {
+                        const eff = bestEff[donor.i][deficit.i];
+                        const draw = Math.min(donor.available, remaining / eff);
+                        donor.available -= draw;
+                        remaining -= draw * eff;
+                        if (remaining <= 1e-5) break;
+                    }
+                    if (remaining > 1e-4) return false;
+                }
+                return true;
+            }
+
+            function estimateLineLoss(target, indices, solar, bestEff) {
+                const surplus = indices.map((i) => ({ i, available: Math.max(0, solar[i].power - target) }));
+                const deficits = indices
+                    .map((i) => ({ i, need: Math.max(0, target - solar[i].power) }))
+                    .filter((item) => item.need > 1e-5);
+                let loss = 0;
+                for (const deficit of deficits) {
+                    let remaining = deficit.need;
+                    const donors = surplus
+                        .filter((item) => item.available > 1e-7 && bestEff[item.i][deficit.i] > 1e-5)
+                        .sort((a, b) => bestEff[b.i][deficit.i] - bestEff[a.i][deficit.i]);
+                    for (const donor of donors) {
+                        const eff = bestEff[donor.i][deficit.i];
+                        const draw = Math.min(donor.available, remaining / eff);
+                        donor.available -= draw;
+                        remaining -= draw * eff;
+                        loss += draw * (1 - eff);
+                        if (remaining <= 1e-5) break;
+                    }
+                }
+                return loss;
+            }
+
+            function capacityOptimizationKey() {
+                return JSON.stringify({
+                    sites: state.sites.map((site) => [site.id, site.active ? 1 : 0]),
+                    lines: state.lines.map((line) => [line.id, line.active ? 1 : 0, Math.round(line.efficiency * 100)])
+                });
+            }
+
+            function ensureCapacityPlan() {
+                const key = capacityOptimizationKey();
+                if (state.capacityPlanKey === key) return;
+                state.installedCapacities = optimizeInstalledCapacities();
+                state.capacityPlanKey = key;
+                analysisCacheKey = "";
+            }
+
+            function optimizeInstalledCapacities() {
+                const active = activeSiteIndices();
+                const capacities = {};
+                for (const site of state.sites) capacities[site.id] = 0;
+                if (!active.length) return capacities;
+
+                const total = active.reduce((sum, index) => sum + state.sites[index].capacity, 0);
+                const floor = Math.max(0.5, total * 0.012);
+                for (const index of active) capacities[state.sites[index].id] = total / active.length;
+
+                const samples = makeCapacitySamples();
+                let best = capacityPlanScore(capacities, samples);
+                let step = Math.max(total * 0.075, 1);
+                while (step > Math.max(total * 0.006, 0.35)) {
+                    let improved = false;
+                    for (const donorIndex of active) {
+                        const donor = state.sites[donorIndex].id;
+                        if (capacities[donor] - step < floor) continue;
+                        for (const receiverIndex of active) {
+                            if (receiverIndex === donorIndex) continue;
+                            const receiver = state.sites[receiverIndex].id;
+                            const trial = { ...capacities };
+                            trial[donor] -= step;
+                            trial[receiver] += step;
+                            const score = capacityPlanScore(trial, samples);
+                            if (score > best + 0.0001) {
+                                for (const id of Object.keys(capacities)) capacities[id] = trial[id];
+                                best = score;
+                                improved = true;
+                            }
+                        }
+                    }
+                    if (!improved) step *= 0.55;
+                }
+                scaleCapacitiesToSystemPeak(capacities);
+                return capacities;
+            }
+
+            function scaleCapacitiesToSystemPeak(capacities) {
+                let peak = 0;
+                const timesPerDay = 48;
+                for (const day of monthMidpoints) {
+                    for (let i = 0; i < timesPerDay; i++) {
+                        const timeSec = i / timesPerDay * SOLAR_DAY;
+                        peak = Math.max(peak, optimizeDispatch(day, timeSec, capacities, "allSky").system);
+                    }
+                }
+                if (peak <= 1e-6) return;
+                const scale = SYSTEM_MAX_GW / peak;
+                for (const id of Object.keys(capacities)) capacities[id] *= scale;
+            }
+
+            function makeCapacitySamples() {
+                const samples = [];
+                const dailySamples = 28;
+                const seasonalDays = [0, 79, 171, 265, 355];
+                for (const day of seasonalDays) {
+                    for (let i = 0; i < dailySamples; i++) {
+                        samples.push({
+                            kind: "daily",
+                            day,
+                            timeSec: (i + 0.5) / dailySamples * SOLAR_DAY
+                        });
+                    }
+                }
+                return samples;
+            }
+
+            function capacityPlanScore(capacities, samples) {
+                const daily = [];
+                const season = [];
+                for (const sample of samples) {
+                    const system = optimizeDispatch(sample.day, sample.timeSec, capacities, "clearSky").system;
+                    if (sample.kind === "daily") daily.push(system);
+                    else season.push(system);
+                }
+                const d = valueStats(daily);
+                const s = valueStats(season);
+                return d.min * 1.12 + d.mean * 0.24 - d.std * 0.82 + s.min * 0.22 + s.mean * 0.05 - s.std * 0.18;
+            }
+
+            function valueStats(values) {
+                if (!values.length) return { mean: 0, std: 0, min: 0 };
+                const mean = values.reduce((sum, value) => sum + value, 0) / values.length;
+                const variance = values.reduce((sum, value) => sum + (value - mean) ** 2, 0) / values.length;
+                return {
+                    mean,
+                    std: Math.sqrt(variance),
+                    min: Math.min(...values)
+                };
+            }
+
+            function updateSiteMeshes(dispatch, frameDt) {
+                const sunDir = sunDirectionDisplay(state.day);
+                const inverseEarth = earthGroup.quaternion.clone().invert();
+                const sunLocal = sunDir.clone().applyQuaternion(inverseEarth).normalize();
+                const cameraPos = camera.position.clone();
+                for (let i = 0; i < state.sites.length; i++) {
+                    const site = state.sites[i];
+                    const item = siteMeshes.get(site.id);
+                    const sample = dispatch.solar[i];
+                    item.root.visible = state.showSites && site.active;
+                    if (!state.showSites) continue;
+                    if (!site.active) continue;
+
+                    const hinge = singleAxisFlatHingeRoot();
+                    const targetPanelQ = quaternionFromNormalAndYAxis(sample.panelNormal, hinge);
+                    item.panelPivot.quaternion.slerp(targetPanelQ, Math.min(1, frameDt * 8 + 0.04));
+
+                    const lit = sample.incidence * sample.weather;
+                    item.markerMaterial.emissive.setHex(0x000000);
+                    item.markerMaterial.emissiveIntensity = 0;
+                    item.markerMaterial.color.setHex(site.color);
+                    item.panel.material.emissive.setHex(lit > 0.04 ? 0x0b3439 : 0x061a20);
+                    item.panel.material.emissiveIntensity = 0.04 + lit * 0.12;
+                    item.label.visible = cameraPos.distanceTo(item.root.getWorldPosition(new THREE.Vector3())) < 18;
+
+                    const normal = item.root.position.clone().normalize();
+                    const daySide = normal.dot(sunLocal);
+                    item.root.scale.setScalar(THREE.MathUtils.lerp(item.root.scale.x, daySide > -0.22 ? 1 : 0.72, 0.08));
+                }
+            }
+
+            function updateLineMeshes(dispatch, elapsed) {
+                const lineFlows = computeLineFlows(dispatch);
+                for (const line of state.lines) {
+                    const item = lineMeshes.get(line.id);
+                    const active = state.showLines && line.active && isSiteActive(line.a) && isSiteActive(line.b);
+                    item.root.visible = active;
+                    if (!active) continue;
+
+                    const signedFlow = lineFlows.get(line.id) || 0;
+                    const flowGw = Math.abs(signedFlow);
+                    const flowing = flowGw > 0.01;
+                    const forward = signedFlow >= 0;
+                    const strength = THREE.MathUtils.clamp(flowGw / Math.max(1, dispatch.target || dispatch.system || 1), 0.12, 1);
+                    item.baseLine.material.opacity = 0.18 + line.efficiency * 0.18;
+                    item.flowLine.material.opacity = flowing ? 0.28 + strength * 0.62 : 0;
+                    item.flowLine.material.color.setHSL(0.14, 1, 0.64);
+                    updateDistanceLabel(item.distanceLabel, `${Math.round(line.distance).toLocaleString()} km | ${formatGw(flowGw)}`);
+                    updateLineArrows(item.arrows, forward, flowing, strength);
+                }
+            }
+
+            function computeLineFlows(dispatch) {
+                const flows = new Map(state.lines.map((line) => [line.id, 0]));
+                const donors = activeSiteIndices()
+                    .map((i) => ({ i, available: Math.max(0, dispatch.solar[i].power - dispatch.targets[i]) }))
+                    .filter((item) => item.available > 1e-6);
+                const deficits = activeSiteIndices()
+                    .map((i) => ({ i, need: Math.max(0, dispatch.targets[i] - dispatch.solar[i].power) }))
+                    .filter((item) => item.need > 1e-6);
+
+                for (const deficit of deficits) {
+                    let remaining = deficit.need;
+                    const rankedDonors = donors
+                        .map((donor) => ({ donor, path: bestLinePath(donor.i, deficit.i) }))
+                        .filter((item) => item.donor.available > 1e-6 && item.path && item.path.efficiency > 1e-6)
+                        .sort((a, b) => b.path.efficiency - a.path.efficiency);
+
+                    for (const item of rankedDonors) {
+                        const draw = Math.min(item.donor.available, remaining / item.path.efficiency);
+                        if (draw <= 1e-6) continue;
+                        item.donor.available -= draw;
+                        remaining -= draw * item.path.efficiency;
+                        let lineInput = draw;
+                        for (const edge of item.path.edges) {
+                            const aIndex = state.sites.findIndex((site) => site.id === edge.line.a);
+                            const sign = edge.from === aIndex ? 1 : -1;
+                            flows.set(edge.line.id, (flows.get(edge.line.id) || 0) + sign * lineInput);
+                            lineInput *= edge.line.efficiency;
+                        }
+                        if (remaining <= 1e-5) break;
+                    }
+                }
+                return flows;
+            }
+
+            function bestLinePath(fromIndex, toIndex) {
+                if (fromIndex === toIndex) return { efficiency: 1, edges: [] };
+                const n = state.sites.length;
+                const cost = Array(n).fill(Infinity);
+                const previous = Array(n).fill(null);
+                const visited = Array(n).fill(false);
+                cost[fromIndex] = 0;
+
+                for (let step = 0; step < n; step++) {
+                    let current = -1;
+                    for (let i = 0; i < n; i++) {
+                        if (!visited[i] && (current === -1 || cost[i] < cost[current])) current = i;
+                    }
+                    if (current === -1 || !Number.isFinite(cost[current])) break;
+                    if (current === toIndex) break;
+                    visited[current] = true;
+
+                    for (const line of activeLines()) {
+                        const a = state.sites.findIndex((site) => site.id === line.a);
+                        const b = state.sites.findIndex((site) => site.id === line.b);
+                        const next = a === current ? b : b === current ? a : -1;
+                        if (next < 0 || visited[next]) continue;
+                        const nextCost = cost[current] - Math.log(Math.max(0.001, line.efficiency));
+                        if (nextCost < cost[next]) {
+                            cost[next] = nextCost;
+                            previous[next] = { from: current, line };
+                        }
+                    }
+                }
+
+                if (!previous[toIndex]) return null;
+                const edges = [];
+                let cursor = toIndex;
+                while (cursor !== fromIndex) {
+                    const item = previous[cursor];
+                    if (!item) return null;
+                    edges.unshift({ line: item.line, from: item.from, to: cursor });
+                    cursor = item.from;
+                }
+                const efficiency = edges.reduce((product, edge) => product * edge.line.efficiency, 1);
+                return { efficiency, edges };
+            }
+
+            function updateLineArrows(arrows, forward, flowing, strength) {
+                const points = arrows.userData.pathPoints;
+                for (const arrow of arrows.children) {
+                    arrow.visible = flowing;
+                    arrow.material.opacity = flowing ? 0.52 + strength * 0.46 : 0;
+                    if (!flowing) continue;
+                    const t = forward ? arrow.userData.offset : 1 - arrow.userData.offset;
+                    const index = Math.max(1, Math.min(points.length - 2, Math.floor(t * (points.length - 1))));
+                    const current = points[index];
+                    const next = points[index + (forward ? 1 : -1)];
+                    const tangent = next.clone().sub(current).normalize();
+                    const radial = current.clone().normalize();
+                    const side = new THREE.Vector3().crossVectors(radial, tangent).normalize();
+                    const matrix = new THREE.Matrix4().makeBasis(tangent, side, radial);
+                    arrow.position.copy(current.clone().multiplyScalar(1.003));
+                    arrow.quaternion.setFromRotationMatrix(matrix);
+                }
+            }
+
+            function updateLighting() {
+                const sunDir = sunDirectionDisplay(state.day);
+                sunGroup.position.copy(sunDir).multiplyScalar(SUN_DISTANCE);
+                sunLight.position.copy(sunDir).multiplyScalar(SUN_DISTANCE);
+                sunLight.target.position.set(0, 0, 0);
+                sunLight.target.updateMatrixWorld();
+
+                const attr = sunVectorLine.geometry.attributes.position;
+                const start = sunDir.clone().multiplyScalar(EARTH_SCENE_RADIUS * 1.12);
+                const end = sunDir.clone().multiplyScalar(EARTH_SCENE_RADIUS * 2.35);
+                attr.setXYZ(0, start.x, start.y, start.z);
+                attr.setXYZ(1, end.x, end.y, end.z);
+                attr.needsUpdate = true;
+                sunVectorLine.geometry.computeBoundingSphere();
+            }
+
+            function updateSunSync(elapsed) {
+                sunSync.root.visible = state.showSunSync;
+                sunSync.orbit.visible = state.showSunSync;
+                if (!state.showSunSync) return;
+
+                const el = sunSyncElements(sceneTimeSeconds());
+                const radius = (EARTH_RADIUS_KM + state.sunSyncAltKm) / EARTH_RADIUS_KM * EARTH_SCENE_RADIUS;
+                const frameAngle = displayFrameAngleForDay(state.day);
+                const attr = sunSync.orbit.geometry.attributes.position;
+                for (let i = 0; i < sunSync.orbit.userData.points; i++) {
+                    const u = (i / sunSync.orbit.userData.points) * TWO_PI;
+                    const p = orbitPosition(radius, el.inc, el.raan, u).applyAxisAngle(NORTH, frameAngle);
+                    attr.setXYZ(i, p.x, p.y, p.z);
+                }
+                attr.needsUpdate = true;
+                sunSync.orbit.geometry.computeBoundingSphere();
+
+                const pos = orbitPosition(radius, el.inc, el.raan, el.u).applyAxisAngle(NORTH, frameAngle);
+                sunSync.root.position.copy(pos);
+                orientZTo(sunSync.root, sunDirectionDisplay(state.day));
+            }
+
+            function sunSyncInclination(altKm) {
+                const a = EARTH_RADIUS_KM + altKm;
+                const n = Math.sqrt(MU / Math.pow(a, 3));
+                const factor = 1.5 * J2 * n * Math.pow(EARTH_RADIUS_KM / a, 2);
+                const cosI = THREE.MathUtils.clamp(-SUN_YEAR_RATE / factor, -1, 1);
+                return Math.acos(cosI);
+            }
+
+            function sunSyncElements(timeSeconds) {
+                const alt = state.sunSyncAltKm;
+                const a = EARTH_RADIUS_KM + alt;
+                const inc = sunSyncInclination(alt);
+                const n = Math.sqrt(MU / (a * a * a));
+                const cosI = Math.cos(inc);
+                const factor = J2 * Math.pow(EARTH_RADIUS_KM / a, 2);
+                const raanRate = -1.5 * factor * n * cosI;
+                const argRate = 0.75 * factor * n * (5 * cosI * cosI - 1);
+                const meanCorrection = 0.75 * factor * n * (3 * cosI * cosI - 1);
+                const day = ((timeSeconds / SOLAR_DAY) % YEAR_DAYS + YEAR_DAYS) % YEAR_DAYS;
+                const raan = sunRightAscensionForDay(day) - Math.PI / 2;
+                const u = SSO_PHASE + (n + meanCorrection + argRate) * timeSeconds;
+                return { inc, raan, u, raanRate, n };
+            }
+
+            function orbitPosition(radius, inc, raan, u) {
+                const node = new THREE.Vector3(Math.cos(raan), 0, Math.sin(raan));
+                const q = new THREE.Vector3(
+                    Math.sin(raan) * Math.cos(inc),
+                    Math.sin(inc),
+                    -Math.cos(raan) * Math.cos(inc)
+                );
+                return node.multiplyScalar(Math.cos(u) * radius).add(q.multiplyScalar(Math.sin(u) * radius));
+            }
+
+            function orientZTo(group, direction) {
+                const dir = direction.clone().normalize();
+                if (dir.lengthSq() < 1e-8) return;
+                group.quaternion.copy(new THREE.Quaternion().setFromUnitVectors(UP, dir));
+            }
+
+            function sceneTimeSeconds() {
+                return (state.day + state.timeSec / SOLAR_DAY) * SOLAR_DAY;
+            }
+
+            function updateReadouts(dispatch) {
+                elements.playBtn.classList.toggle("active", state.playing);
+                elements.pauseBtn.classList.toggle("active", !state.playing);
+                elements.analysisPanel.hidden = !state.showAnalysis;
+                elements.toggleSites.classList.toggle("active", state.showSites);
+                elements.toggleLines.classList.toggle("active", state.showLines);
+                elements.toggleSunSync.classList.toggle("active", state.showSunSync);
+                elements.toggleAnalysis.classList.toggle("active", state.showAnalysis);
+            }
+
+            function updateAnalysis(dispatch) {
+                if (!state.showAnalysis) return;
+                const key = analysisKey();
+                if (key !== analysisCacheKey) {
+                    analysisCacheKey = key;
+                    analysisCache = computeAnalysisCurves();
+                }
+                drawDailyPlot(analysisCache.daily, dispatch);
+                drawSeasonPlot(analysisCache.seasonal, dispatch);
+                updateSummary(dispatch, analysisCache);
+                updateSiteTable(dispatch);
+            }
+
+            function analysisKey() {
+                return JSON.stringify({
+                    day: Math.floor(state.day),
+                    sunSyncAltKm: Math.round(state.sunSyncAltKm),
+                    sites: state.sites.map((site) => [site.active ? 1 : 0, Math.round(installedCapacity(site.id) * 10) / 10]),
+                    lines: state.lines.map((line) => [line.active ? 1 : 0, Math.round(line.efficiency * 100)])
+                });
+            }
+
+            function computeAnalysisCurves() {
+                ensureCapacityPlan();
+                const daily = [];
+                const daySamples = 192;
+                const totalCapacity = totalSiteCapacity();
+                for (let i = 0; i < daySamples; i++) {
+                    const t = i / (daySamples - 1) * (SOLAR_DAY - 1);
+                    const d = optimizeDispatch(state.day, t, state.installedCapacities);
+                    daily.push({
+                        x: t / SOLAR_DAY,
+                        raw: d.raw,
+                        system: d.system,
+                        rawArea: powerToPanelArea(d.raw, totalCapacity),
+                        systemArea: powerToPanelArea(d.system, totalCapacity),
+                        satelliteArea: sunSyncPanelAreaPower(state.day, t)
+                    });
+                }
+
+                const seasonal = [];
+                const seasonSamples = 183;
+                for (let i = 0; i < seasonSamples; i++) {
+                    const day = i / (seasonSamples - 1) * 364;
+                    let rawSum = 0;
+                    let systemSum = 0;
+                    let satelliteSum = 0;
+                    const samplesPerDay = 36;
+                    for (let s = 0; s < samplesPerDay; s++) {
+                        const t = (s + 0.5) / samplesPerDay * SOLAR_DAY;
+                        const d = optimizeDispatch(day, t, state.installedCapacities);
+                        rawSum += d.raw;
+                        systemSum += d.system;
+                        satelliteSum += sunSyncPanelAreaPower(day, t);
+                    }
+                    seasonal.push({
+                        x: day / 364,
+                        raw: rawSum / samplesPerDay,
+                        system: systemSum / samplesPerDay,
+                        rawArea: powerToPanelArea(rawSum / samplesPerDay, totalCapacity),
+                        systemArea: powerToPanelArea(systemSum / samplesPerDay, totalCapacity),
+                        satelliteArea: satelliteSum / samplesPerDay
+                    });
+                }
+                return { daily, seasonal };
+            }
+
+            function totalSiteCapacity() {
+                return state.sites.reduce((sum, site) => sum + installedCapacity(site.id) * BASE_POWER_DENSITY_GW, 0);
+            }
+
+            function powerToPanelArea(powerGw, totalCapacityGw) {
+                if (totalCapacityGw <= 0) return 0;
+                return THREE.MathUtils.clamp(powerGw / totalCapacityGw, 0, 1.4) * SOLAR_INPUT_W_M2;
+            }
+
+            function sunSyncPanelAreaPower(day, timeSec) {
+                const t = (day + timeSec / SOLAR_DAY) * SOLAR_DAY;
+                const el = sunSyncElements(t);
+                const radius = (EARTH_RADIUS_KM + state.sunSyncAltKm) / EARTH_RADIUS_KM * EARTH_SCENE_RADIUS;
+                const position = orbitPosition(radius, el.inc, el.raan, el.u);
+                const sunDir = sunDirectionForDay(day);
+                const alongSun = position.dot(sunDir);
+                const closest = position.clone().sub(sunDir.clone().multiplyScalar(alongSun));
+                const eclipsed = alongSun < 0 && closest.length() < EARTH_SCENE_RADIUS;
+                return eclipsed ? 0 : SOLAR_INPUT_W_M2;
+            }
+
+            function setup2D(canvas) {
+                const dpr = Math.min(window.devicePixelRatio || 1, 2);
+                const rect = canvas.getBoundingClientRect();
+                const width = Math.max(1, Math.round(rect.width * dpr));
+                const height = Math.max(1, Math.round(rect.height * dpr));
+                if (canvas.width !== width || canvas.height !== height) {
+                    canvas.width = width;
+                    canvas.height = height;
+                }
+                const ctx = canvas.getContext("2d");
+                ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+                return { ctx, w: width / dpr, h: height / dpr };
+            }
+
+            function drawDailyPlot(points, dispatch) {
+                const currentX = state.timeSec / SOLAR_DAY;
+                drawPlot(elements.dailyPlot, points, currentX, "UTC hour");
+                const current = sampleCurve(points, currentX);
+                elements.dailyPlotNote.textContent = state.showSunSync
+                    ? `${current.systemArea.toFixed(0)} W/m2 ground, ${current.satelliteArea.toFixed(0)} W/m2 orbit`
+                    : `${current.system.toFixed(1)} GW now`;
+            }
+
+            function drawSeasonPlot(points, dispatch) {
+                const currentX = state.day / 364;
+                drawPlot(elements.seasonPlot, points, currentX, "day of year");
+                const current = sampleCurve(points, currentX);
+                elements.seasonPlotNote.textContent = state.showSunSync
+                    ? `${current.systemArea.toFixed(0)} W/m2 ground, ${current.satelliteArea.toFixed(0)} W/m2 orbit`
+                    : `${current.system.toFixed(1)} GW daily mean`;
+            }
+
+            function drawPlot(canvas, points, currentX, axisLabel) {
+                const { ctx, w, h } = setup2D(canvas);
+                ctx.clearRect(0, 0, w, h);
+                const pad = { l: 34, r: 12, t: 12, b: 24 };
+                const plotW = w - pad.l - pad.r;
+                const plotH = h - pad.t - pad.b;
+                const compareOrbit = state.showSunSync;
+                const primaryRaw = compareOrbit ? "rawArea" : "raw";
+                const primarySystem = compareOrbit ? "systemArea" : "system";
+                const maxY = Math.max(1, ...points.map((point) => {
+                    const base = Math.max(point[primaryRaw], point[primarySystem]);
+                    return compareOrbit ? Math.max(base, point.satelliteArea) : base;
+                })) * 1.08;
+
+                ctx.fillStyle = "rgba(4,6,6,0.32)";
+                ctx.fillRect(0, 0, w, h);
+                ctx.strokeStyle = "rgba(147,161,151,0.17)";
+                ctx.lineWidth = 1;
+                for (let i = 0; i <= 4; i++) {
+                    const y = pad.t + plotH * i / 4;
+                    ctx.beginPath();
+                    ctx.moveTo(pad.l, y);
+                    ctx.lineTo(w - pad.r, y);
+                    ctx.stroke();
+                }
+
+                drawCurve(ctx, points, pad, plotW, plotH, maxY, primaryRaw, "rgba(101,216,233,0.5)", 1.2);
+                drawCurve(ctx, points, pad, plotW, plotH, maxY, primarySystem, "rgba(255,216,79,0.96)", 2.3);
+                if (compareOrbit) {
+                    drawCurve(ctx, points, pad, plotW, plotH, maxY, "satelliteArea", "rgba(104,211,145,0.94)", 1.8, [6, 4]);
+                }
+
+                const current = sampleCurve(points, currentX);
+                const x = pad.l + currentX * plotW;
+                const dotValue = current[primarySystem];
+                const y = pad.t + plotH - (dotValue / maxY) * plotH;
+                ctx.strokeStyle = "rgba(255,255,255,0.34)";
+                ctx.beginPath();
+                ctx.moveTo(x, pad.t);
+                ctx.lineTo(x, pad.t + plotH);
+                ctx.stroke();
+                ctx.fillStyle = "#fff5b3";
+                ctx.beginPath();
+                ctx.arc(x, y, 4, 0, TWO_PI);
+                ctx.fill();
+                ctx.strokeStyle = "rgba(0,0,0,0.75)";
+                ctx.lineWidth = 1.5;
+                ctx.stroke();
+
+                ctx.fillStyle = "rgba(237,244,239,0.78)";
+                ctx.font = "9px Segoe UI, sans-serif";
+                ctx.fillText(compareOrbit ? "W/m2" : "GW", 8, pad.t + 7);
+                ctx.textAlign = "right";
+                ctx.fillText(axisLabel, w - pad.r, h - 8);
+                ctx.textAlign = "left";
+                ctx.fillStyle = "rgba(101,216,233,0.82)";
+                ctx.fillText(compareOrbit ? "ground raw" : "raw", pad.l, h - 8);
+                ctx.fillStyle = "rgba(255,216,79,0.95)";
+                ctx.fillText("optimized", pad.l + (compareOrbit ? 62 : 34), h - 8);
+                if (compareOrbit) {
+                    ctx.fillStyle = "rgba(104,211,145,0.95)";
+                    ctx.fillText("SSO sun-track", pad.l + 126, h - 8);
+                }
+            }
+
+            function drawCurve(ctx, points, pad, plotW, plotH, maxY, key, color, lineWidth, dash = []) {
+                ctx.save();
+                ctx.strokeStyle = color;
+                ctx.lineWidth = lineWidth;
+                ctx.setLineDash(dash);
+                ctx.beginPath();
+                points.forEach((point, index) => {
+                    const x = pad.l + point.x * plotW;
+                    const y = pad.t + plotH - (point[key] / maxY) * plotH;
+                    if (index === 0) ctx.moveTo(x, y);
+                    else ctx.lineTo(x, y);
+                });
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            function sampleCurve(points, x) {
+                if (!points.length) return { raw: 0, system: 0, rawArea: 0, systemArea: 0, satelliteArea: 0 };
+                const scaled = THREE.MathUtils.clamp(x, 0, 1) * (points.length - 1);
+                const i = Math.floor(scaled);
+                const j = Math.min(points.length - 1, i + 1);
+                const t = scaled - i;
+                return {
+                    raw: THREE.MathUtils.lerp(points[i].raw, points[j].raw, t),
+                    system: THREE.MathUtils.lerp(points[i].system, points[j].system, t),
+                    rawArea: THREE.MathUtils.lerp(points[i].rawArea, points[j].rawArea, t),
+                    systemArea: THREE.MathUtils.lerp(points[i].systemArea, points[j].systemArea, t),
+                    satelliteArea: THREE.MathUtils.lerp(points[i].satelliteArea, points[j].satelliteArea, t)
+                };
+            }
+
+            function formatGw(value) {
+                if (value >= 100) return `${value.toFixed(0)} GW`;
+                if (value >= 10) return `${value.toFixed(1)} GW`;
+                return `${value.toFixed(2)} GW`;
+            }
+
+            function updateSummary(dispatch, cache) {
+                elements.summaryRaw.textContent = `${dispatch.raw.toFixed(1)} GW`;
+                elements.summarySystem.textContent = `${dispatch.system.toFixed(1)} GW`;
+                elements.summaryLoss.textContent = `${dispatch.loss.toFixed(1)} GW`;
+            }
+
+            function updateSiteTable(dispatch) {
+                const activeSites = state.sites
+                    .map((site, index) => ({ site, index }))
+                    .filter((item) => item.site.active);
+                if (!activeSites.length) {
+                    elements.siteTable.innerHTML = `<div class="site-row"><div class="site-name">No active sites selected</div><div></div><div></div></div>`;
+                    return;
+                }
+                const rows = activeSites.map(({ site, index }) => {
+                    const solar = dispatch.solar[index];
+                    const sunPct = Math.round(solar.incidence * 100);
+                    const installed = installedCapacity(site.id);
+                    return `
+                        <div class="site-row">
+                            <div><span class="site-name">${site.name}</span><span class="site-note">${site.lat.toFixed(1)} deg, ${site.lon.toFixed(1)} deg - ${solar.allSkyResource.toFixed(1)} kWh/m2/day</span></div>
+                            <div>${sunPct}% sun<div class="bar"><span style="width:${sunPct}%"></span></div></div>
+                            <div>${solar.power.toFixed(1)} GW<span class="site-note">${installed.toFixed(1)} GW installed</span></div>
+                        </div>
+                    `;
+                }).join("");
+                elements.siteTable.innerHTML = rows;
+            }
+
+            function updateSeasonInset() {
+                const rect = elements.seasonCanvas.getBoundingClientRect();
+                const width = Math.max(1, rect.width);
+                const height = Math.max(1, rect.height);
+                seasonInset.renderer.setSize(width, height, false);
+                seasonInset.camera.aspect = width / height;
+                seasonInset.camera.updateProjectionMatrix();
+
+                const eclipticSun = eclipticSunDirectionForDay(state.day);
+                const earthPosition = eclipticSun.clone().multiplyScalar(-seasonInset.orbitRadius);
+                seasonInset.earthGroup.position.copy(earthPosition);
+
+                setDynamicLinePoint(seasonInset.earthSunLine, 0, new THREE.Vector3(0, 0, 0));
+                setDynamicLinePoint(seasonInset.earthSunLine, 1, earthPosition);
+                seasonInset.earthSunLine.geometry.computeBoundingSphere();
+
+                const earthAngle = Math.atan2(earthPosition.z, earthPosition.x);
+                const highlightAttr = seasonInset.highlightLine.geometry.attributes.position;
+                for (let i = 0; i < seasonInset.highlightLine.userData.pointCount; i++) {
+                    const t = i / (seasonInset.highlightLine.userData.pointCount - 1);
+                    const a = earthAngle - 0.24 + 0.48 * t;
+                    highlightAttr.setXYZ(
+                        i,
+                        Math.cos(a) * seasonInset.orbitRadius,
+                        0.012,
+                        Math.sin(a) * seasonInset.orbitRadius
+                    );
+                }
+                highlightAttr.needsUpdate = true;
+                seasonInset.highlightLine.geometry.computeBoundingSphere();
+
+                seasonInset.satelliteLine.visible = state.showSunSync;
+                seasonInset.satelliteMarker.visible = state.showSunSync;
+                if (state.showSunSync) {
+                    const el = sunSyncElements(sceneTimeSeconds());
+                    const shellRadius = 0.78 + (state.sunSyncAltKm - 300) / 1700 * 0.28;
+                    const satAttr = seasonInset.satelliteLine.geometry.attributes.position;
+                    for (let i = 0; i < seasonInset.satellitePointCount; i++) {
+                        const u = i / (seasonInset.satellitePointCount - 1) * TWO_PI;
+                        const local = equatorialToEcliptic(seasonOrbitPosition(shellRadius, el, u));
+                        const point = earthPosition.clone().add(local);
+                        satAttr.setXYZ(i, point.x, point.y, point.z);
+                    }
+                    satAttr.needsUpdate = true;
+                    seasonInset.satelliteLine.geometry.computeBoundingSphere();
+                    if (seasonInset.satelliteLine.material.isLineDashedMaterial) seasonInset.satelliteLine.computeLineDistances();
+
+                    const current = earthPosition.clone().add(equatorialToEcliptic(
+                        seasonOrbitPosition(shellRadius, el, el.u)
+                    ));
+                    seasonInset.satelliteMarker.position.copy(current);
+                }
+
+                const dec = Math.asin(sunDirectionForDay(state.day).y) / DEG;
+                elements.seasonInfo.textContent = `${formatDay(state.day)} - Sun declination ${dec.toFixed(1)} deg`;
+
+                seasonInset.controls.update();
+                seasonInset.renderer.render(seasonInset.scene, seasonInset.camera);
+            }
+
+            function seasonOrbitPosition(radius, elements, u) {
+                return orbitPosition(radius, elements.inc, elements.raan, 2 * SSO_PHASE - u + Math.PI);
+            }
+
+            function populateControls() {
+                renderSiteControls();
+                renderLineControls();
+                elements.seasonMarks.innerHTML = seasons.map((season) => `
+                    <span class="season-mark" title="${season.full}" style="left:${season.day / 364 * 100}%">${season.emoji} ${season.label}</span>
+                `).join("");
+            }
+
+            function renderSiteControls() {
+                elements.siteControls.innerHTML = state.sites.map((site) => {
+                    const resource = allSkySolarResource(site).toFixed(1);
+                    return `
+                        <div class="site-control">
+                            <input type="checkbox" ${site.active ? "checked" : ""} data-site-active="${site.id}" aria-label="Activate ${site.name}">
+                            <div class="site-label">${site.name}<span data-site-weather-label="${site.id}">${site.capacity.toFixed(0)} GW nominal - NASA solar ${resource} kWh/m2/day</span></div>
+                        </div>
+                    `;
+                }).join("");
+
+                elements.siteControls.querySelectorAll("[data-site-active]").forEach((input) => {
+                    input.addEventListener("change", () => setSiteActive(input.dataset.siteActive, input.checked));
+                });
+            }
+
+            function renderLineControls() {
+                const available = state.lines.filter((line) => isSiteActive(line.a) && isSiteActive(line.b));
+                if (!available.length) {
+                    elements.lineControls.innerHTML = `<div class="site-note">Select at least two sites with a logical route between them.</div>`;
+                    return;
+                }
+                elements.lineControls.innerHTML = available.map((line) => {
+                    const a = siteById(line.a);
+                    const b = siteById(line.b);
+                    return `
+                        <div class="line-row">
+                            <input type="checkbox" ${line.active ? "checked" : ""} data-line-active="${line.id}" aria-label="Connect ${a.name} to ${b.name}">
+                            <div class="line-name">${a.name} - ${b.name}</div>
+                            <div class="eff-wrap">
+                                <input type="range" min="55" max="98" step="1" value="${Math.round(line.efficiency * 100)}" data-line-eff="${line.id}" aria-label="${a.name} to ${b.name} efficiency">
+                                <span class="eff-value" id="eff-${line.id}">${Math.round(line.efficiency * 100)}%</span>
+                            </div>
+                            <div class="line-distance">${Math.round(line.distance).toLocaleString()} km</div>
+                        </div>
+                    `;
+                }).join("");
+
+                elements.lineControls.querySelectorAll("[data-line-active]").forEach((input) => {
+                    input.addEventListener("change", () => {
+                        const line = state.lines.find((item) => item.id === input.dataset.lineActive);
+                        line.active = input.checked;
+                        state.capacityPlanKey = "";
+                        analysisCacheKey = "";
+                    });
+                });
+                elements.lineControls.querySelectorAll("[data-line-eff]").forEach((input) => {
+                    input.addEventListener("input", () => {
+                        const line = state.lines.find((item) => item.id === input.dataset.lineEff);
+                        line.efficiency = Number(input.value) / 100;
+                        document.getElementById(`eff-${line.id}`).textContent = `${input.value}%`;
+                        state.capacityPlanKey = "";
+                        analysisCacheKey = "";
+                    });
+                });
+            }
+
+            function bindControls() {
+                populateControls();
+                syncControls();
+
+                elements.toggleSites.addEventListener("click", () => {
+                    state.showSites = !state.showSites;
+                });
+                elements.toggleSunSync.addEventListener("click", () => {
+                    state.showSunSync = !state.showSunSync;
+                });
+                elements.toggleLines.addEventListener("click", () => {
+                    state.showLines = !state.showLines;
+                });
+                elements.toggleAnalysis.addEventListener("click", () => {
+                    state.showAnalysis = !state.showAnalysis;
+                });
+
+                elements.dateSlider.addEventListener("input", () => {
+                    state.day = Number(elements.dateSlider.value);
+                    state.capacityPlanKey = "";
+                    analysisCacheKey = "";
+                    syncControls();
+                });
+                elements.timeSlider.addEventListener("input", () => {
+                    state.timeSec = Number(elements.timeSlider.value);
+                    syncControls();
+                });
+                elements.timeInput.addEventListener("change", () => {
+                    const parsed = parseTime(elements.timeInput.value);
+                    if (parsed == null) {
+                        elements.timeInput.value = formatTime(state.timeSec);
+                        return;
+                    }
+                    state.timeSec = parsed;
+                    syncControls();
+                });
+
+                elements.playBtn.addEventListener("click", () => {
+                    state.playing = true;
+                });
+                elements.pauseBtn.addEventListener("click", () => {
+                    state.playing = false;
+                });
+                elements.rateSlider.addEventListener("input", () => {
+                    state.rate = Number(elements.rateSlider.value);
+                    syncControls();
+                });
+                elements.rateInput.addEventListener("change", () => {
+                    state.rate = THREE.MathUtils.clamp(Number(elements.rateInput.value) || 30, 0.1, 180);
+                    syncControls();
+                });
+                const setSunSyncAlt = (raw) => {
+                    state.sunSyncAltKm = THREE.MathUtils.clamp(Number(raw) || 700, 450, 2000);
+                    analysisCacheKey = "";
+                    syncControls();
+                };
+                elements.sunSyncAlt.addEventListener("input", () => setSunSyncAlt(elements.sunSyncAlt.value));
+                elements.sunSyncAltNum.addEventListener("change", () => setSunSyncAlt(elements.sunSyncAltNum.value));
+
+            }
+
+            function setSiteActive(id, active) {
+                const site = siteById(id);
+                site.active = active;
+                state.capacityPlanKey = "";
+                analysisCacheKey = "";
+                renderSiteControls();
+                renderLineControls();
+            }
+
+            function syncControls() {
+                elements.dateSlider.value = Math.floor(state.day);
+                elements.dateLabel.textContent = formatDay(state.day);
+                elements.timeSlider.value = Math.floor(state.timeSec);
+                elements.timeInput.value = formatTime(state.timeSec);
+                elements.rateSlider.value = state.rate;
+                elements.rateInput.value = state.rate.toFixed(1);
+                elements.sunSyncAlt.value = state.sunSyncAltKm;
+                elements.sunSyncAltNum.value = state.sunSyncAltKm;
+                syncSiteWeatherLabels();
+            }
+
+            function syncSiteWeatherLabels() {
+                for (const site of state.sites) {
+                    const resource = allSkySolarResource(site).toFixed(1);
+                    const label = elements.siteControls.querySelector(`[data-site-weather-label="${site.id}"]`);
+                    if (label) label.textContent = `${site.capacity.toFixed(0)} GW nominal - NASA solar ${resource} kWh/m2/day`;
+                }
+            }
+
+            function formatDay(day) {
+                let remaining = Math.floor(day);
+                for (const [name, days] of months) {
+                    if (remaining < days) {
+                        const season = seasons.find((item) => item.day === Math.floor(day));
+                        return season ? `${season.emoji} ${name} ${remaining + 1} - ${season.full}` : `${name} ${remaining + 1}`;
+                    }
+                    remaining -= days;
+                }
+                return "Dec 31";
+            }
+
+            function formatTime(sec) {
+                const s = Math.floor(((sec % SOLAR_DAY) + SOLAR_DAY) % SOLAR_DAY);
+                const h = Math.floor(s / 3600);
+                const m = Math.floor((s % 3600) / 60);
+                const ss = s % 60;
+                return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(ss).padStart(2, "0")}`;
+            }
+
+            function parseTime(value) {
+                const match = /^\s*(\d{1,2})(?::(\d{1,2}))?(?::(\d{1,2}))?\s*$/.exec(value);
+                if (!match) return null;
+                const h = Number(match[1]);
+                const m = Number(match[2] || 0);
+                const s = Number(match[3] || 0);
+                if (h > 23 || m > 59 || s > 59) return null;
+                return h * 3600 + m * 60 + s;
+            }
+
+            function advance(seconds) {
+                let total = state.day * SOLAR_DAY + state.timeSec + seconds;
+                total = ((total % (365 * SOLAR_DAY)) + 365 * SOLAR_DAY) % (365 * SOLAR_DAY);
+                state.day = Math.floor(total / SOLAR_DAY);
+                state.timeSec = total % SOLAR_DAY;
+                syncControls();
+            }
+
+            function resize() {
+                const railHeight = Math.ceil(elements.controlRail.getBoundingClientRect().height);
+                document.documentElement.style.setProperty("--rail-height", `${railHeight}px`);
+                const width = elements.view.clientWidth;
+                const height = elements.view.clientHeight;
+                renderer.setSize(width, height);
+                camera.aspect = Math.max(width / Math.max(height, 1), 0.1);
+                camera.updateProjectionMatrix();
+                updateSeasonInset();
+                analysisCacheKey = "";
+            }
+
+            let elapsed = 0;
+            let lastFrame = performance.now();
+            function render(now) {
+                try {
+                    requestAnimationFrame(render);
+                    const dt = Math.min((now - lastFrame) / 1000, 0.08);
+                    lastFrame = now;
+                    elapsed += dt;
+                    if (state.playing) advance(dt * state.rate * 60);
+
+                    earthGroup.rotation.y = earthRotationAngle(state.timeSec);
+                    ensureCapacityPlan();
+                    const dispatch = optimizeDispatch();
+                    updateLighting();
+                    updateSiteMeshes(dispatch, dt);
+                    updateLineMeshes(dispatch, elapsed);
+                    updateSunSync(elapsed);
+                    updateReadouts(dispatch);
+                    updateAnalysis(dispatch);
+                    updateSeasonInset();
+
+                    controls.update();
+                    renderer.render(scene, camera);
+                } catch (error) {
+                    showError(error);
+                }
+            }
+
+            bindControls();
+            resize();
+            window.addEventListener("resize", resize);
+            requestAnimationFrame((now) => {
+                lastFrame = now;
+                render(now);
+            });
+        })();
+    </script>
+</body>
+
+</html>

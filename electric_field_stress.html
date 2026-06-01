@@ -1,0 +1,1317 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" href="data:,">
+    <title>HV Cable Electric Stress Simulator</title>
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        :root {
+            --bg: #171717;
+            --panel: #171717;
+            --panel-strong: #171717;
+            --line: rgba(255, 255, 255, 0.16);
+            --line-strong: rgba(255, 255, 255, 0.34);
+            --text: #ffffff;
+            --muted: #aeb5ba;
+            --dim: #747d84;
+            --yellow: #ffff00;
+            --yellow-soft: #fff78a;
+            --red: #ff5366;
+            --green: #65e59c;
+            --blue: #62b7ff;
+            --orange: #ffad42;
+            --copper: #d38942;
+            --soil: #514235;
+            --water: #19334a;
+            --radius: 8px;
+            --shadow: none;
+        }
+
+        html,
+        body {
+            width: 100%;
+            min-height: 100%;
+            margin: 0;
+            background: var(--bg);
+            color: var(--text);
+            font-family: "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+            letter-spacing: 0;
+        }
+
+        body {
+            overflow-x: hidden;
+        }
+
+        input,
+        select {
+            font: inherit;
+        }
+
+        #app {
+            min-height: 100vh;
+            padding: clamp(12px, 1.7vw, 24px);
+            background: #171717;
+        }
+
+        .topbar,
+        .workspace {
+            max-width: 1760px;
+            margin-inline: auto;
+        }
+
+        .topbar {
+            display: grid;
+            grid-template-columns: minmax(250px, 0.82fr) minmax(520px, 1.38fr) minmax(270px, 0.58fr);
+            gap: 14px;
+            align-items: stretch;
+            margin-bottom: 14px;
+        }
+
+        .title-panel,
+        .control-panel,
+        .status-panel,
+        .visual-panel,
+        .chart-panel {
+            border: 1px solid var(--line);
+            border-radius: var(--radius);
+            background: var(--panel);
+            box-shadow: var(--shadow);
+            backdrop-filter: none;
+        }
+
+        .title-panel {
+            display: flex;
+            min-height: 176px;
+            flex-direction: column;
+            justify-content: center;
+            padding: 16px 18px;
+        }
+
+        h1 {
+            margin: 0;
+            color: #ffffff;
+            font-size: clamp(22px, 2vw, 34px);
+            line-height: 1.02;
+            font-weight: 780;
+        }
+
+        .subtitle {
+            margin-top: 10px;
+            color: var(--muted);
+            font-size: 13px;
+            line-height: 1.42;
+        }
+
+        .formula-pill {
+            display: inline-flex;
+            align-items: center;
+            width: fit-content;
+            min-height: 30px;
+            margin-top: 14px;
+            padding: 6px 10px;
+            border: 1px solid rgba(255, 255, 0, 0.34);
+            border-radius: 6px;
+            background: rgba(255, 255, 0, 0.08);
+            color: #ffffd7;
+            font-size: 12px;
+            font-weight: 760;
+            white-space: normal;
+        }
+
+        .control-panel {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 12px;
+            min-height: 176px;
+            padding: 14px;
+        }
+
+        .control {
+            display: flex;
+            min-width: 0;
+            flex-direction: column;
+            justify-content: center;
+        }
+
+        .control[hidden] {
+            display: none;
+        }
+
+        .control-header {
+            display: flex;
+            min-height: 23px;
+            align-items: baseline;
+            justify-content: space-between;
+            gap: 10px;
+        }
+
+        .control label {
+            color: #eef4fa;
+            font-size: 11px;
+            font-weight: 800;
+            text-transform: uppercase;
+            white-space: nowrap;
+        }
+
+        .unit {
+            color: var(--dim);
+            font-size: 11px;
+            font-weight: 760;
+            white-space: nowrap;
+        }
+
+        .number-field,
+        .select-field {
+            width: 100%;
+            min-height: 38px;
+            margin-top: 7px;
+            padding: 7px 9px;
+            border: 1px solid var(--line);
+            border-radius: 6px;
+            outline: none;
+            color: #ffffff;
+            background: rgba(0, 0, 0, 0.34);
+            font-size: 15px;
+            font-weight: 740;
+        }
+
+        .number-field:focus,
+        .select-field:focus {
+            border-color: rgba(255, 255, 0, 0.68);
+            box-shadow: 0 0 0 3px rgba(255, 255, 0, 0.08);
+        }
+
+        .select-field {
+            cursor: pointer;
+        }
+
+        .hint {
+            min-height: 16px;
+            margin-top: 5px;
+            color: var(--dim);
+            font-size: 11px;
+            font-weight: 650;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .status-panel {
+            display: grid;
+            grid-template-rows: auto 1fr auto;
+            min-height: 176px;
+            overflow: hidden;
+        }
+
+        .status-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 13px 14px;
+            border-bottom: 1px solid var(--line);
+        }
+
+        .status-head span:first-child,
+        .panel-title span:first-child {
+            color: #ffffff;
+            font-size: 12px;
+            font-weight: 820;
+            text-transform: uppercase;
+        }
+
+        .status-pill {
+            min-height: 24px;
+            padding: 4px 8px;
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            border-radius: 6px;
+            color: #ffffff;
+            background: rgba(255, 255, 255, 0.06);
+            font-size: 11px;
+            font-weight: 820;
+            text-transform: uppercase;
+            white-space: nowrap;
+        }
+
+        .status-pill.safe {
+            border-color: rgba(101, 229, 156, 0.55);
+            background: rgba(101, 229, 156, 0.12);
+            color: #d8ffe9;
+        }
+
+        .status-pill.warning {
+            border-color: rgba(255, 255, 0, 0.58);
+            background: rgba(255, 255, 0, 0.13);
+            color: #ffffce;
+        }
+
+        .status-pill.danger,
+        .status-pill.invalid {
+            border-color: rgba(255, 83, 102, 0.62);
+            background: rgba(255, 83, 102, 0.14);
+            color: #ffe4e8;
+        }
+
+        .stress-readout {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            padding: 14px;
+        }
+
+        #maxStressDisplay {
+            color: #ffffff;
+            font-size: clamp(26px, 2.1vw, 42px);
+            line-height: 1;
+            font-weight: 820;
+        }
+
+        .threshold-copy {
+            margin-top: 8px;
+            color: var(--muted);
+            font-size: 12px;
+            line-height: 1.35;
+        }
+
+        .mini-metrics {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 1px;
+            background: rgba(255, 255, 255, 0.08);
+            border-top: 1px solid var(--line);
+        }
+
+        .mini-metric {
+            min-width: 0;
+            padding: 10px 12px;
+            background: rgba(8, 8, 8, 0.72);
+        }
+
+        .mini-metric .label {
+            display: block;
+            color: var(--dim);
+            font-size: 10px;
+            font-weight: 800;
+            text-transform: uppercase;
+        }
+
+        .mini-metric .metric-value {
+            display: block;
+            margin-top: 5px;
+            color: #ffffff;
+            font-size: 15px;
+            font-weight: 780;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .workspace {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 14px;
+            justify-items: center;
+            min-height: 0;
+        }
+
+        .visual-panel,
+        .chart-panel {
+            min-width: 0;
+            overflow: hidden;
+        }
+
+        .visual-panel,
+        .chart-panel {
+            display: grid;
+            grid-template-rows: auto minmax(0, 1fr);
+        }
+
+        .visual-panel {
+            width: min(560px, 100%);
+            grid-template-rows: auto auto;
+        }
+
+        .chart-panel {
+            width: min(560px, 100%);
+            grid-template-rows: auto auto;
+        }
+
+        .panel-title {
+            display: flex;
+            min-height: 52px;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 14px 16px;
+            border-bottom: 1px solid var(--line);
+        }
+
+        .panel-title .tag {
+            display: none;
+            color: var(--yellow);
+            font-size: 12px;
+            font-weight: 780;
+            white-space: nowrap;
+        }
+
+        .canvas-wrap {
+            position: relative;
+            min-height: 0;
+            background: #171717;
+        }
+
+        .visual-panel .canvas-wrap {
+            aspect-ratio: 1 / 1;
+        }
+
+        .chart-panel .canvas-wrap {
+            aspect-ratio: 3 / 1;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        @media (max-width: 1200px) {
+            .topbar {
+                grid-template-columns: 1fr;
+            }
+
+            .control-panel {
+                grid-template-columns: repeat(3, minmax(0, 1fr));
+            }
+        }
+
+        @media (max-width: 720px) {
+            #app {
+                padding: 10px;
+            }
+
+            .control-panel {
+                grid-template-columns: 1fr;
+            }
+
+            .visual-panel {
+                width: 100%;
+            }
+
+            .panel-title {
+                align-items: flex-start;
+                flex-direction: column;
+                gap: 4px;
+            }
+
+            .hint {
+                white-space: normal;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div id="app">
+        <header class="topbar">
+            <section class="title-panel">
+                <h1>HV Cable Electric Stress Simulator</h1>
+                <div class="subtitle">Free-scale 2-D model for underground, undersea, and overhead high-voltage conductors.</div>
+                <div class="formula-pill" id="formulaText">E(x) = V / (x * ln(R/r))</div>
+            </section>
+
+            <section class="control-panel" aria-label="Simulation controls">
+                <div class="control">
+                    <div class="control-header">
+                        <label for="installationType">Installation</label>
+                        <span class="unit">type</span>
+                    </div>
+                    <select id="installationType" class="select-field">
+                        <option value="undersea">Undersea cable</option>
+                        <option value="underground">Underground cable</option>
+                        <option value="overhead-ground">Overhead to ground</option>
+                        <option value="overhead-bipole">Overhead to other pole</option>
+                    </select>
+                    <div class="hint">Selects the geometry and stress equation</div>
+                </div>
+
+                <div class="control">
+                    <div class="control-header">
+                        <label for="voltage">Voltage</label>
+                        <span class="unit">kV</span>
+                    </div>
+                    <input type="number" id="voltage" class="number-field" value="320" step="any" inputmode="decimal">
+                    <div class="hint">No min/max limit</div>
+                </div>
+
+                <div class="control">
+                    <div class="control-header">
+                        <label for="innerR">Conductor radius</label>
+                        <span class="unit">mm</span>
+                    </div>
+                    <input type="number" id="innerR" class="number-field" value="20" step="any" inputmode="decimal">
+                    <div class="hint">r, measured to conductor surface</div>
+                </div>
+
+                <div class="control" id="outerControl">
+                    <div class="control-header">
+                        <label for="outerR">Insulation radius</label>
+                        <span class="unit">mm</span>
+                    </div>
+                    <input type="number" id="outerR" class="number-field" value="50" step="any" inputmode="decimal">
+                    <div class="hint">R, measured to insulation screen</div>
+                </div>
+
+                <div class="control" id="groundControl" hidden>
+                    <div class="control-header">
+                        <label for="groundDistance">Distance to ground</label>
+                        <span class="unit">m</span>
+                    </div>
+                    <input type="number" id="groundDistance" class="number-field" value="12" step="any" inputmode="decimal">
+                    <div class="hint">Overhead conductor height</div>
+                </div>
+
+                <div class="control" id="poleControl" hidden>
+                    <div class="control-header">
+                        <label for="poleDistance">Distance to other pole</label>
+                        <span class="unit">m</span>
+                    </div>
+                    <input type="number" id="poleDistance" class="number-field" value="10" step="any" inputmode="decimal">
+                    <div class="hint">Center-to-center pole spacing</div>
+                </div>
+            </section>
+
+            <section class="status-panel" aria-label="Stress summary">
+                <div class="status-head">
+                    <span id="statusTitle">Maximum Stress</span>
+                    <span id="stressStatus" class="status-pill safe">Safe</span>
+                </div>
+                <div class="stress-readout">
+                    <div id="maxStressDisplay">0.00 kV/mm</div>
+                    <div class="threshold-copy" id="thresholdCopy">XLPE danger threshold shown at 20 kV/mm.</div>
+                </div>
+                <div class="mini-metrics">
+                    <div class="mini-metric">
+                        <span class="label" id="metricALabel">Outer stress</span>
+                        <span id="metricAValue" class="metric-value">0.00 kV/mm</span>
+                    </div>
+                    <div class="mini-metric">
+                        <span class="label" id="metricBLabel">Ratio R/r</span>
+                        <span id="metricBValue" class="metric-value">0.00</span>
+                    </div>
+                </div>
+            </section>
+        </header>
+
+        <main class="workspace">
+            <section class="visual-panel">
+                <div class="panel-title">
+                    <span id="visualTitle">Live Cable Geometry</span>
+                    <span class="tag">Voltage and E-field callouts on cable</span>
+                </div>
+                <div class="canvas-wrap">
+                    <canvas id="fieldCanvas" aria-label="Cable or overhead conductor geometry with voltage and electric stress labels"></canvas>
+                </div>
+            </section>
+
+            <section class="chart-panel">
+                <div class="panel-title">
+                    <span id="chartTitle">Radial Electric Stress</span>
+                    <span class="tag" id="chartTag">kV/mm from r to R</span>
+                </div>
+                <div class="canvas-wrap">
+                    <canvas id="stressChart" aria-label="Electric stress chart"></canvas>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <script>
+        const elements = {
+            type: document.getElementById("installationType"),
+            voltage: document.getElementById("voltage"),
+            innerR: document.getElementById("innerR"),
+            outerR: document.getElementById("outerR"),
+            groundDistance: document.getElementById("groundDistance"),
+            poleDistance: document.getElementById("poleDistance"),
+            outerControl: document.getElementById("outerControl"),
+            groundControl: document.getElementById("groundControl"),
+            poleControl: document.getElementById("poleControl"),
+            formulaText: document.getElementById("formulaText"),
+            statusTitle: document.getElementById("statusTitle"),
+            stressStatus: document.getElementById("stressStatus"),
+            maxStressDisplay: document.getElementById("maxStressDisplay"),
+            thresholdCopy: document.getElementById("thresholdCopy"),
+            metricALabel: document.getElementById("metricALabel"),
+            metricAValue: document.getElementById("metricAValue"),
+            metricBLabel: document.getElementById("metricBLabel"),
+            metricBValue: document.getElementById("metricBValue"),
+            visualTitle: document.getElementById("visualTitle"),
+            chartTitle: document.getElementById("chartTitle"),
+            chartTag: document.getElementById("chartTag"),
+            fieldCanvas: document.getElementById("fieldCanvas"),
+            chartCanvas: document.getElementById("stressChart")
+        };
+
+        const colors = {
+            panel: "rgba(8, 8, 8, 0.72)",
+            line: "rgba(255, 255, 255, 0.18)",
+            lineStrong: "rgba(255, 255, 255, 0.36)",
+            text: "#ffffff",
+            muted: "#aeb5ba",
+            dim: "#747d84",
+            yellow: "#ffff00",
+            yellowSoft: "#fff78a",
+            red: "#ff5366",
+            green: "#65e59c",
+            blue: "#62b7ff",
+            orange: "#ffad42",
+            copper: "#d38942",
+            insulation: "#242424",
+            sheath: "#eef2f4",
+            water: "#19334a",
+            soil: "#514235"
+        };
+
+        let model = {};
+
+        function parseInput(input) {
+            const value = Number.parseFloat(input.value);
+            return Number.isFinite(value) ? value : NaN;
+        }
+
+        function fmt(value, digits = 2) {
+            if (!Number.isFinite(value)) return "--";
+            const abs = Math.abs(value);
+            if (abs >= 1000000 || (abs > 0 && abs < 0.001)) return value.toExponential(2);
+            return value.toLocaleString(undefined, { maximumFractionDigits: digits });
+        }
+
+        function fmtStress(value) {
+            return Number.isFinite(value) ? `${fmt(value, 3)} kV/mm` : "--";
+        }
+
+        function formatDistanceMm(mm) {
+            if (!Number.isFinite(mm)) return "--";
+            if (Math.abs(mm) >= 1000) return `${fmt(mm / 1000, 3)} m`;
+            return `${fmt(mm, 2)} mm`;
+        }
+
+        function isOverhead(type) {
+            return type === "overhead-ground" || type === "overhead-bipole";
+        }
+
+        function isCable(type) {
+            return type === "undersea" || type === "underground";
+        }
+
+        function coaxialStress(VkV, rMm, RMm, xMm) {
+            return Math.abs(VkV) / (xMm * Math.log(RMm / rMm));
+        }
+
+        function overheadGroundStress(VkV, rMm, hM, xMm) {
+            const hMm = hM * 1000;
+            return Math.abs(VkV) / (xMm * Math.acosh(hMm / rMm));
+        }
+
+        function overheadBipoleStress(VkV, rMm, spacingM, xMm) {
+            const spacingMm = spacingM * 1000;
+            return (2 * Math.abs(VkV)) / (xMm * Math.acosh(spacingMm / (2 * rMm)));
+        }
+
+        function getStatus(value, threshold) {
+            if (!Number.isFinite(value)) return { key: "invalid", label: "Check Input" };
+            if (value > threshold) return { key: "danger", label: "Danger" };
+            if (value > threshold * 0.8) return { key: "warning", label: "Near Limit" };
+            return { key: "safe", label: "Safe" };
+        }
+
+        function readModel() {
+            const type = elements.type.value;
+            const V = parseInput(elements.voltage);
+            const r = parseInput(elements.innerR);
+            const R = parseInput(elements.outerR);
+            const groundDistance = parseInput(elements.groundDistance);
+            const poleDistance = parseInput(elements.poleDistance);
+            const next = {
+                type,
+                V,
+                r,
+                R,
+                groundDistance,
+                poleDistance,
+                valid: true,
+                message: "",
+                referenceMm: NaN,
+                maxStress: NaN,
+                secondaryStress: NaN,
+                threshold: isOverhead(type) ? 3 : 20
+            };
+
+            if (!Number.isFinite(V)) {
+                next.valid = false;
+                next.message = "Enter a voltage.";
+                return next;
+            }
+
+            if (!Number.isFinite(r) || r <= 0) {
+                next.valid = false;
+                next.message = "Conductor radius must be positive.";
+                return next;
+            }
+
+            if (isCable(type)) {
+                if (!Number.isFinite(R) || R <= r) {
+                    next.valid = false;
+                    next.message = "Insulation radius R must be larger than conductor radius r.";
+                    return next;
+                }
+                next.maxStress = coaxialStress(V, r, R, r);
+                next.secondaryStress = coaxialStress(V, r, R, R);
+                next.referenceMm = R;
+                next.chartMaxMm = R;
+                return next;
+            }
+
+            if (type === "overhead-ground") {
+                const hMm = groundDistance * 1000;
+                if (!Number.isFinite(groundDistance) || hMm <= r) {
+                    next.valid = false;
+                    next.message = "Distance to ground must be larger than conductor radius.";
+                    return next;
+                }
+                next.maxStress = overheadGroundStress(V, r, groundDistance, r);
+                next.secondaryStress = overheadGroundStress(V, r, groundDistance, hMm);
+                next.referenceMm = hMm;
+                next.chartMaxMm = hMm;
+                return next;
+            }
+
+            const spacingMm = poleDistance * 1000;
+            if (!Number.isFinite(poleDistance) || spacingMm <= 2 * r) {
+                next.valid = false;
+                next.message = "Distance to other pole must be larger than two conductor radii.";
+                return next;
+            }
+            if (!Number.isFinite(groundDistance) || groundDistance <= 0) {
+                next.valid = false;
+                next.message = "Distance to ground must be positive for the overhead scene.";
+                return next;
+            }
+            next.maxStress = overheadBipoleStress(V, r, poleDistance, r);
+            next.secondaryStress = overheadBipoleStress(V, r, poleDistance, spacingMm / 2);
+            next.referenceMm = spacingMm;
+            next.chartMaxMm = spacingMm / 2;
+            return next;
+        }
+
+        function fitCanvas(canvas) {
+            const rect = canvas.getBoundingClientRect();
+            const ratio = window.devicePixelRatio || 1;
+            const width = Math.max(1, Math.floor(rect.width * ratio));
+            const height = Math.max(1, Math.floor(rect.height * ratio));
+            if (canvas.width !== width || canvas.height !== height) {
+                canvas.width = width;
+                canvas.height = height;
+            }
+            const ctx = canvas.getContext("2d");
+            ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+            return { ctx, w: rect.width, h: rect.height };
+        }
+
+        function roundedRect(ctx, x, y, w, h, radius) {
+            const r = Math.min(radius, w / 2, h / 2);
+            ctx.beginPath();
+            ctx.moveTo(x + r, y);
+            ctx.arcTo(x + w, y, x + w, y + h, r);
+            ctx.arcTo(x + w, y + h, x, y + h, r);
+            ctx.arcTo(x, y + h, x, y, r);
+            ctx.arcTo(x, y, x + w, y, r);
+            ctx.closePath();
+        }
+
+        function drawArrow(ctx, fromX, fromY, toX, toY, color, width = 2) {
+            const angle = Math.atan2(toY - fromY, toX - fromX);
+            const head = 8;
+            ctx.save();
+            ctx.strokeStyle = color;
+            ctx.fillStyle = color;
+            ctx.lineWidth = width;
+            ctx.lineCap = "round";
+            ctx.beginPath();
+            ctx.moveTo(fromX, fromY);
+            ctx.lineTo(toX, toY);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(toX, toY);
+            ctx.lineTo(toX - head * Math.cos(angle - Math.PI / 6), toY - head * Math.sin(angle - Math.PI / 6));
+            ctx.lineTo(toX - head * Math.cos(angle + Math.PI / 6), toY - head * Math.sin(angle + Math.PI / 6));
+            ctx.closePath();
+            ctx.fill();
+            ctx.restore();
+        }
+
+        function drawDimension(ctx, x1, y1, x2, y2, label, offsetX = 0, offsetY = 0) {
+            ctx.save();
+            ctx.strokeStyle = "rgba(255, 255, 255, 0.42)";
+            ctx.fillStyle = colors.text;
+            ctx.lineWidth = 1.2;
+            ctx.setLineDash([4, 4]);
+            ctx.beginPath();
+            ctx.moveTo(x1, y1);
+            ctx.lineTo(x2, y2);
+            ctx.stroke();
+            ctx.setLineDash([]);
+            drawArrow(ctx, x1, y1, x2, y2, "rgba(255, 255, 255, 0.52)", 1);
+            drawArrow(ctx, x2, y2, x1, y1, "rgba(255, 255, 255, 0.52)", 1);
+            ctx.fillStyle = colors.text;
+            ctx.shadowColor = "rgba(0, 0, 0, 0.9)";
+            ctx.shadowBlur = 5;
+            ctx.shadowOffsetX = 0;
+            ctx.shadowOffsetY = 1;
+            ctx.font = "760 12px Segoe UI, system-ui, sans-serif";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillText(label, (x1 + x2) / 2 + offsetX, (y1 + y2) / 2 + offsetY);
+            ctx.restore();
+        }
+
+        function drawTag(ctx, label, x, y, width = 126) {
+            ctx.save();
+            roundedRect(ctx, x, y, width, 32, 7);
+            ctx.fillStyle = "rgba(8, 8, 8, 0.78)";
+            ctx.fill();
+            ctx.strokeStyle = "rgba(255, 255, 255, 0.2)";
+            ctx.lineWidth = 1.2;
+            ctx.stroke();
+            ctx.fillStyle = colors.text;
+            ctx.font = "760 14px Segoe UI, system-ui, sans-serif";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillText(label, x + width / 2, y + 16);
+            ctx.restore();
+        }
+
+        function drawCallout(ctx, title, value, x, y, anchorX, anchorY, accent, align = "left") {
+            const width = 150;
+            const height = 44;
+            const left = align === "right" ? x - width : x;
+            const connectorX = anchorX < left + width / 2 ? left : left + width;
+            ctx.save();
+            ctx.strokeStyle = "rgba(255, 255, 255, 0.32)";
+            ctx.lineWidth = 1.5;
+            ctx.globalAlpha = 0.9;
+            ctx.beginPath();
+            ctx.moveTo(anchorX, anchorY);
+            ctx.lineTo(connectorX, y + height / 2);
+            ctx.stroke();
+            ctx.globalAlpha = 1;
+            roundedRect(ctx, left, y, width, height, 7);
+            ctx.fillStyle = colors.panel;
+            ctx.fill();
+            ctx.strokeStyle = "rgba(255, 255, 255, 0.18)";
+            ctx.stroke();
+            ctx.fillStyle = accent;
+            ctx.fillRect(left, y, 4, height);
+            ctx.fillStyle = colors.dim;
+            ctx.font = "800 8px Segoe UI, system-ui, sans-serif";
+            ctx.textBaseline = "top";
+            ctx.textAlign = "left";
+            ctx.fillText(title.toUpperCase(), left + 11, y + 7);
+            ctx.fillStyle = colors.text;
+            ctx.font = "780 15px Segoe UI, system-ui, sans-serif";
+            ctx.fillText(value, left + 11, y + 21);
+            ctx.restore();
+        }
+
+        function drawGrid(ctx, w, h) {
+            ctx.save();
+            ctx.fillStyle = "#171717";
+            ctx.fillRect(0, 0, w, h);
+            ctx.restore();
+        }
+
+        function stressColor(value) {
+            if (!Number.isFinite(value)) return colors.red;
+            if (value > model.threshold) return colors.red;
+            if (value > model.threshold * 0.8) return colors.yellow;
+            return colors.green;
+        }
+
+        function drawInvalid(ctx, w, h, message) {
+            drawGrid(ctx, w, h);
+            ctx.save();
+            const boxW = Math.min(420, w - 36);
+            roundedRect(ctx, (w - boxW) / 2, h / 2 - 56, boxW, 112, 8);
+            ctx.fillStyle = "rgba(8, 8, 8, 0.84)";
+            ctx.fill();
+            ctx.strokeStyle = "rgba(255, 83, 102, 0.62)";
+            ctx.stroke();
+            ctx.fillStyle = colors.red;
+            ctx.font = "820 13px Segoe UI, system-ui, sans-serif";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "top";
+            ctx.fillText("INPUT CHECK", w / 2, h / 2 - 34);
+            ctx.fillStyle = colors.text;
+            ctx.font = "720 15px Segoe UI, system-ui, sans-serif";
+            ctx.fillText(message, w / 2, h / 2 - 5);
+            ctx.fillStyle = colors.muted;
+            ctx.font = "650 12px Segoe UI, system-ui, sans-serif";
+            ctx.fillText("Values are not clamped; edit any field to continue.", w / 2, h / 2 + 24);
+            ctx.restore();
+        }
+
+        function drawCableScene() {
+            const { ctx, w, h } = fitCanvas(elements.fieldCanvas);
+            ctx.clearRect(0, 0, w, h);
+
+            if (!model.valid) {
+                drawInvalid(ctx, w, h, model.message);
+                return;
+            }
+
+            drawGrid(ctx, w, h);
+            const compact = w < 720;
+            const cx = compact ? w * 0.36 : w * 0.36;
+            const cy = compact ? h * 0.43 : h * 0.54;
+            const maxCircle = Math.max(model.r, model.R);
+            const scale = Math.min(compact ? w * 0.33 : w * 0.29, h * 0.33) / maxCircle;
+            const outerPx = Math.max(34, model.R * scale);
+            const innerPx = Math.max(9, model.r * scale);
+            const accent = stressColor(model.maxStress);
+
+            ctx.save();
+            ctx.translate(cx, cy);
+            const fieldGradient = ctx.createRadialGradient(0, 0, innerPx, 0, 0, outerPx);
+            fieldGradient.addColorStop(0, "rgba(255, 255, 0, 0.36)");
+            fieldGradient.addColorStop(0.55, "rgba(255, 255, 0, 0.12)");
+            fieldGradient.addColorStop(1, "rgba(255, 255, 255, 0.03)");
+
+            ctx.beginPath();
+            ctx.arc(0, 0, outerPx, 0, Math.PI * 2);
+            ctx.fillStyle = colors.insulation;
+            ctx.fill();
+            ctx.beginPath();
+            ctx.arc(0, 0, outerPx, 0, Math.PI * 2);
+            ctx.arc(0, 0, innerPx, Math.PI * 2, 0, true);
+            ctx.fillStyle = fieldGradient;
+            ctx.fill("evenodd");
+            ctx.strokeStyle = "rgba(255, 255, 255, 0.82)";
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.arc(0, 0, outerPx, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.fillStyle = colors.copper;
+            ctx.beginPath();
+            ctx.arc(0, 0, innerPx, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = "rgba(255, 255, 255, 0.68)";
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(0, 0, innerPx, 0, Math.PI * 2);
+            ctx.stroke();
+
+            ctx.fillStyle = colors.text;
+            ctx.font = `${Math.max(10, Math.min(13, innerPx * 0.42))}px Segoe UI, system-ui, sans-serif`;
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillText("conductor", 0, 0);
+            ctx.restore();
+
+            const labelBaseX = compact ? w - 18 : cx + outerPx + 42;
+            const labelX = labelBaseX + 150 > w - 18 ? w - 18 : labelBaseX;
+            const align = labelBaseX + 150 > w - 18 ? "right" : "left";
+            const labelY = compact ? Math.max(26, cy - outerPx * 0.74) : cy - 112;
+            drawCallout(ctx, "Voltage", `${fmt(model.V, 2)} kV`, labelX, labelY, cx + innerPx * 0.55, cy - innerPx * 0.55, colors.yellow, align);
+            drawCallout(ctx, "Electric stress", fmtStress(model.maxStress), labelX, labelY + 50, cx + innerPx + 5, cy + 8, accent, align);
+
+            const dimY1 = Math.min(h - 78, cy + outerPx + 34);
+            const dimY2 = Math.min(h - 38, cy + outerPx + 68);
+            drawDimension(ctx, cx - innerPx, dimY1, cx + innerPx, dimY1, `d ${fmt(model.r * 2, 2)} mm`);
+            drawDimension(ctx, cx - outerPx, dimY2, cx + outerPx, dimY2, `D ${fmt(model.R * 2, 2)} mm`);
+        }
+
+        function drawConductor(ctx, x, y, radiusPx, label, polarityColor) {
+            ctx.fillStyle = colors.copper;
+            ctx.beginPath();
+            ctx.arc(x, y, radiusPx, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = polarityColor;
+            ctx.lineWidth = 3;
+            ctx.stroke();
+            ctx.fillStyle = colors.text;
+            ctx.font = "800 12px Segoe UI, system-ui, sans-serif";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillText(label, x, y);
+        }
+
+        function drawOverheadScene() {
+            const { ctx, w, h } = fitCanvas(elements.fieldCanvas);
+            ctx.clearRect(0, 0, w, h);
+
+            if (!model.valid) {
+                drawInvalid(ctx, w, h, model.message);
+                return;
+            }
+
+            drawGrid(ctx, w, h);
+            const isBipole = model.type === "overhead-bipole";
+            const rM = model.r / 1000;
+            const hM = model.groundDistance;
+            const dM = isBipole ? model.poleDistance : Math.max(hM * 0.8, rM * 12);
+            const margin = { left: 78, right: 78, top: 54, bottom: 86 };
+            const worldLeft = isBipole ? -dM * 0.68 : -Math.max(hM * 0.38, rM * 20);
+            const worldRight = isBipole ? dM * 0.68 : Math.max(hM * 0.38, rM * 20);
+            const worldTop = Math.max(hM * 1.15, hM + rM * 18);
+            const worldW = Math.max(1e-6, worldRight - worldLeft);
+            const worldH = Math.max(1e-6, worldTop);
+            const scale = Math.min((w - margin.left - margin.right) / worldW, (h - margin.top - margin.bottom) / worldH);
+            const px = (x) => margin.left + (x - worldLeft) * scale;
+            const py = (y) => h - margin.bottom - y * scale;
+            const conductorY = py(hM);
+            const conductorX = px(isBipole ? -dM / 2 : 0);
+            const otherX = px(dM / 2);
+            const radiusPx = Math.max(9, Math.min(32, rM * scale));
+            const accent = stressColor(model.maxStress);
+
+            ctx.save();
+            const groundY = py(0);
+            ctx.fillStyle = "#171717";
+            ctx.fillRect(0, groundY, w, h - groundY);
+            ctx.strokeStyle = "rgba(255, 255, 255, 0.32)";
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(0, groundY);
+            ctx.lineTo(w, groundY);
+            ctx.stroke();
+            ctx.restore();
+
+            const fieldRadius = Math.max(radiusPx + 34, Math.min(170, Math.abs(py(hM) - py(0)) * 0.6));
+            ctx.save();
+            const intensity = ctx.createRadialGradient(conductorX, conductorY, radiusPx, conductorX, conductorY, fieldRadius);
+            intensity.addColorStop(0, "rgba(255, 255, 0, 0.38)");
+            intensity.addColorStop(0.32, "rgba(255, 255, 0, 0.18)");
+            intensity.addColorStop(1, "rgba(255, 255, 0, 0)");
+            ctx.fillStyle = intensity;
+            ctx.beginPath();
+            ctx.arc(conductorX, conductorY, fieldRadius, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+
+            if (isBipole) {
+                ctx.save();
+                const otherIntensity = ctx.createRadialGradient(otherX, conductorY, radiusPx, otherX, conductorY, fieldRadius);
+                otherIntensity.addColorStop(0, "rgba(98, 183, 255, 0.28)");
+                otherIntensity.addColorStop(0.35, "rgba(98, 183, 255, 0.12)");
+                otherIntensity.addColorStop(1, "rgba(98, 183, 255, 0)");
+                ctx.fillStyle = otherIntensity;
+                ctx.beginPath();
+                ctx.arc(otherX, conductorY, fieldRadius, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+                drawConductor(ctx, otherX, conductorY, radiusPx, "- pole", colors.blue);
+                drawDimension(ctx, conductorX, conductorY - radiusPx - 34, otherX, conductorY - radiusPx - 34, `pole gap ${fmt(model.poleDistance, 2)} m`);
+            }
+
+            drawConductor(ctx, conductorX, conductorY, radiusPx, "+ pole", colors.yellow);
+            drawDimension(ctx, conductorX - radiusPx - 34, conductorY, conductorX - radiusPx - 34, groundY, `ground ${fmt(model.groundDistance, 2)} m`, -10, 0);
+
+            const calloutX = conductorX + 218 > w - 18 ? w - 18 : conductorX + 34;
+            const align = conductorX + 218 > w - 18 ? "right" : "left";
+            const labelY = isBipole
+                ? Math.max(12, Math.min(h - 152, conductorY - radiusPx - 134))
+                : Math.max(30, Math.min(h - 152, conductorY - 118));
+            drawCallout(ctx, "Voltage", `${fmt(model.V, 2)} kV`, calloutX, labelY, conductorX, conductorY - radiusPx, colors.yellow, align);
+            drawCallout(ctx, "Electric stress", fmtStress(model.maxStress), calloutX, labelY + 68, conductorX + radiusPx, conductorY, accent, align);
+        }
+
+        function drawScene() {
+            if (isOverhead(model.type)) drawOverheadScene();
+            else drawCableScene();
+        }
+
+        function stressAt(xMm) {
+            if (model.type === "undersea" || model.type === "underground") return coaxialStress(model.V, model.r, model.R, xMm);
+            if (model.type === "overhead-ground") return overheadGroundStress(model.V, model.r, model.groundDistance, xMm);
+            return overheadBipoleStress(model.V, model.r, model.poleDistance, xMm);
+        }
+
+        function drawChart() {
+            const { ctx, w, h } = fitCanvas(elements.chartCanvas);
+            ctx.clearRect(0, 0, w, h);
+
+            if (!model.valid) {
+                drawInvalid(ctx, w, h, model.message);
+                return;
+            }
+
+            const compactChart = h < 240;
+            const pad = {
+                left: compactChart ? 48 : (w < 520 ? 54 : 70),
+                right: compactChart ? 16 : 24,
+                top: compactChart ? 18 : 38,
+                bottom: compactChart ? 38 : 60
+            };
+            const plotW = Math.max(10, w - pad.left - pad.right);
+            const plotH = Math.max(10, h - pad.top - pad.bottom);
+            const minX = model.r;
+            const maxX = Math.max(model.chartMaxMm, minX * 1.01);
+            const maxY = Math.max(model.threshold * 1.1, model.maxStress * 1.18, 0.1);
+            const points = [];
+            const steps = 120;
+
+            for (let i = 0; i <= steps; i++) {
+                const x = minX + (maxX - minX) * (i / steps);
+                points.push({ x, y: stressAt(x) });
+            }
+
+            const sx = (x) => pad.left + ((x - minX) / (maxX - minX)) * plotW;
+            const sy = (y) => pad.top + plotH - (y / maxY) * plotH;
+            const xAxisInMeters = maxX >= 1000;
+            const labelX = (mm) => xAxisInMeters ? fmt(mm / 1000, 2) : fmt(mm, 1);
+
+            ctx.save();
+            ctx.strokeStyle = "rgba(255, 255, 255, 0.12)";
+            ctx.fillStyle = colors.dim;
+            ctx.font = `${compactChart ? 10 : 11}px Segoe UI, system-ui, sans-serif`;
+            ctx.textAlign = "right";
+            ctx.textBaseline = "middle";
+
+            const yTickCount = compactChart ? 3 : 5;
+            for (let i = 0; i <= yTickCount; i++) {
+                const yValue = (maxY / yTickCount) * i;
+                const y = sy(yValue);
+                ctx.beginPath();
+                ctx.moveTo(pad.left, y);
+                ctx.lineTo(pad.left + plotW, y);
+                ctx.stroke();
+                const labelY = Math.max(pad.top + 6, Math.min(pad.top + plotH - 6, y));
+                ctx.fillText(fmt(yValue, compactChart ? 0 : 1), pad.left - 8, labelY);
+            }
+
+            ctx.strokeStyle = colors.lineStrong;
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(pad.left, pad.top);
+            ctx.lineTo(pad.left, pad.top + plotH);
+            ctx.lineTo(pad.left + plotW, pad.top + plotH);
+            ctx.stroke();
+
+            const thresholdY = sy(model.threshold);
+            if (thresholdY >= pad.top && thresholdY <= pad.top + plotH) {
+                ctx.save();
+                ctx.strokeStyle = model.threshold === 20 ? "rgba(255, 83, 102, 0.82)" : "rgba(255, 173, 66, 0.82)";
+                ctx.setLineDash([8, 6]);
+                ctx.beginPath();
+                ctx.moveTo(pad.left, thresholdY);
+                ctx.lineTo(pad.left + plotW, thresholdY);
+                ctx.stroke();
+                ctx.setLineDash([]);
+                ctx.fillStyle = model.threshold === 20 ? colors.red : colors.orange;
+                ctx.font = `${compactChart ? 10 : 11}px Segoe UI, system-ui, sans-serif`;
+                ctx.textAlign = "right";
+                ctx.textBaseline = "bottom";
+                const thresholdLabel = compactChart ? `${fmt(model.threshold, 0)} limit` : `${fmt(model.threshold, 0)} kV/mm reference`;
+                ctx.fillText(thresholdLabel, pad.left + plotW - 4, thresholdY - 5);
+                ctx.restore();
+            }
+
+            const gradient = ctx.createLinearGradient(0, pad.top, 0, pad.top + plotH);
+            gradient.addColorStop(0, "rgba(255, 255, 0, 0.28)");
+            gradient.addColorStop(1, "rgba(255, 255, 0, 0)");
+
+            ctx.beginPath();
+            points.forEach((point, index) => {
+                const x = sx(point.x);
+                const y = sy(point.y);
+                if (index === 0) ctx.moveTo(x, y);
+                else ctx.lineTo(x, y);
+            });
+            ctx.lineTo(sx(points[points.length - 1].x), pad.top + plotH);
+            ctx.lineTo(sx(points[0].x), pad.top + plotH);
+            ctx.closePath();
+            ctx.fillStyle = gradient;
+            ctx.fill();
+
+            ctx.beginPath();
+            points.forEach((point, index) => {
+                const x = sx(point.x);
+                const y = sy(point.y);
+                if (index === 0) ctx.moveTo(x, y);
+                else ctx.lineTo(x, y);
+            });
+            ctx.strokeStyle = colors.yellow;
+            ctx.lineWidth = 3;
+            ctx.lineJoin = "round";
+            ctx.lineCap = "round";
+            ctx.stroke();
+
+            ctx.fillStyle = stressColor(model.maxStress);
+            ctx.beginPath();
+            ctx.arc(sx(model.r), sy(model.maxStress), 5, 0, Math.PI * 2);
+            ctx.fill();
+
+            const rulerY = pad.top + plotH;
+            const majorTickCount = compactChart ? 4 : 5;
+            const minorTicksPerMajor = 4;
+            ctx.strokeStyle = "rgba(255, 255, 255, 0.58)";
+            ctx.fillStyle = colors.text;
+            ctx.lineWidth = 1.4;
+            ctx.beginPath();
+            ctx.moveTo(pad.left, rulerY);
+            ctx.lineTo(pad.left + plotW, rulerY);
+            ctx.stroke();
+
+            ctx.textAlign = "center";
+            ctx.textBaseline = "top";
+            ctx.font = `${compactChart ? 10 : 11}px Segoe UI, system-ui, sans-serif`;
+            for (let i = 0; i <= majorTickCount * minorTicksPerMajor; i++) {
+                const fraction = i / (majorTickCount * minorTicksPerMajor);
+                const xValue = minX + (maxX - minX) * fraction;
+                const x = sx(xValue);
+                const isMajor = i % minorTicksPerMajor === 0;
+                ctx.strokeStyle = isMajor ? "rgba(255, 255, 255, 0.72)" : "rgba(255, 255, 255, 0.34)";
+                ctx.lineWidth = isMajor ? 1.4 : 1;
+                ctx.beginPath();
+                ctx.moveTo(x, rulerY);
+                ctx.lineTo(x, rulerY + (isMajor ? 10 : 5));
+                ctx.stroke();
+                if (isMajor) {
+                    const clampedX = Math.max(pad.left + 12, Math.min(pad.left + plotW - 12, x));
+                    ctx.fillText(labelX(xValue), clampedX, rulerY + 12);
+                }
+            }
+
+            ctx.fillStyle = colors.dim;
+            ctx.font = "800 9px Segoe UI, system-ui, sans-serif";
+            ctx.textAlign = "right";
+            ctx.fillText(xAxisInMeters ? "DISTANCE (m)" : "DISTANCE (mm)", pad.left + plotW, rulerY + 25);
+
+            if (!compactChart) {
+                ctx.fillStyle = colors.text;
+                ctx.font = "800 12px Segoe UI, system-ui, sans-serif";
+                ctx.textAlign = "center";
+                ctx.textBaseline = "top";
+                const xLabel = xAxisInMeters ? "Distance from conductor center (m)" : "Distance from conductor center (mm)";
+                ctx.fillText(xLabel, pad.left + plotW / 2, h - 30);
+
+                ctx.save();
+                ctx.translate(18, pad.top + plotH / 2);
+                ctx.rotate(-Math.PI / 2);
+                ctx.fillText("Electric stress E(x) (kV/mm)", 0, 0);
+                ctx.restore();
+
+                ctx.fillStyle = colors.muted;
+                ctx.font = "760 12px Segoe UI, system-ui, sans-serif";
+                ctx.textAlign = "left";
+                ctx.textBaseline = "top";
+                ctx.fillText(`Peak at conductor: ${fmtStress(model.maxStress)}`, pad.left, 12);
+            }
+            ctx.restore();
+        }
+
+        function syncControls() {
+            const type = elements.type.value;
+            const overhead = isOverhead(type);
+            elements.outerControl.hidden = overhead;
+            elements.groundControl.hidden = !overhead;
+            elements.poleControl.hidden = type !== "overhead-bipole";
+        }
+
+        function updateCopy() {
+            const type = model.type;
+            if (type === "undersea" || type === "underground") {
+                elements.formulaText.textContent = "Cable insulation: E(x) = V / (x * ln(R/r))";
+                elements.visualTitle.textContent = type === "undersea" ? "Undersea Cable Geometry" : "Underground Cable Geometry";
+                elements.chartTitle.textContent = "Radial Insulation Stress";
+                elements.chartTag.textContent = "kV/mm from r to R";
+                elements.statusTitle.textContent = "Maximum Stress";
+                elements.thresholdCopy.textContent = "XLPE danger reference shown at 20 kV/mm.";
+                elements.metricALabel.textContent = "Outer stress";
+                elements.metricAValue.textContent = fmtStress(model.secondaryStress);
+                elements.metricBLabel.textContent = "Ratio R/r";
+                elements.metricBValue.textContent = model.valid ? fmt(model.R / model.r, 3) : "--";
+                return;
+            }
+
+            if (type === "overhead-ground") {
+                elements.formulaText.textContent = "Overhead to ground: E(x) = V / (x * acosh(h/r))";
+                elements.visualTitle.textContent = "Overhead Line Geometry";
+                elements.chartTitle.textContent = "External Surface Gradient";
+                elements.chartTag.textContent = "uses height above ground";
+                elements.statusTitle.textContent = "Surface Gradient";
+                elements.thresholdCopy.textContent = "Air/corona reference shown at 3 kV/mm.";
+                elements.metricALabel.textContent = "Ground height";
+                elements.metricAValue.textContent = model.valid ? `${fmt(model.groundDistance, 3)} m` : "--";
+                elements.metricBLabel.textContent = "Ref distance";
+                elements.metricBValue.textContent = model.valid ? formatDistanceMm(model.referenceMm) : "--";
+                return;
+            }
+
+            elements.formulaText.textContent = "Overhead bipole: E(x) = 2V / (x * acosh(D/(2r)))";
+            elements.visualTitle.textContent = "Overhead Pole-Pair Geometry";
+            elements.chartTitle.textContent = "Pole-to-Pole Surface Gradient";
+            elements.chartTag.textContent = "uses other pole spacing";
+            elements.statusTitle.textContent = "Surface Gradient";
+            elements.thresholdCopy.textContent = "Air/corona reference shown at 3 kV/mm.";
+            elements.metricALabel.textContent = "Ground height";
+            elements.metricAValue.textContent = model.valid ? `${fmt(model.groundDistance, 3)} m` : "--";
+            elements.metricBLabel.textContent = "Pole spacing";
+            elements.metricBValue.textContent = model.valid ? `${fmt(model.poleDistance, 3)} m` : "--";
+        }
+
+        function updateSimulation() {
+            syncControls();
+            model = readModel();
+            updateCopy();
+
+            const status = getStatus(model.maxStress, model.threshold);
+            elements.maxStressDisplay.textContent = fmtStress(model.maxStress);
+            elements.stressStatus.textContent = status.label;
+            elements.stressStatus.className = `status-pill ${status.key}`;
+            if (!model.valid) {
+                elements.thresholdCopy.textContent = model.message;
+                elements.metricAValue.textContent = "--";
+                elements.metricBValue.textContent = "--";
+            }
+
+            drawScene();
+            drawChart();
+        }
+
+        [
+            elements.type,
+            elements.voltage,
+            elements.innerR,
+            elements.outerR,
+            elements.groundDistance,
+            elements.poleDistance
+        ].forEach((input) => {
+            input.addEventListener("input", updateSimulation);
+            input.addEventListener("change", updateSimulation);
+        });
+
+        const redraw = () => {
+            drawScene();
+            drawChart();
+        };
+
+        if ("ResizeObserver" in window) {
+            const observer = new ResizeObserver(redraw);
+            observer.observe(elements.fieldCanvas);
+            observer.observe(elements.chartCanvas);
+        } else {
+            window.addEventListener("resize", redraw);
+        }
+
+        updateSimulation();
+    </script>
+</body>
+
+</html>

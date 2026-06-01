@@ -1,0 +1,3435 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" href="data:,">
+    <title>Interactive Circuit Simulator</title>
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        :root {
+            --bg: #171717;
+            --panel: rgba(14, 14, 14, 0.9);
+            --panel-strong: rgba(8, 8, 8, 0.95);
+            --line: rgba(255, 255, 255, 0.16);
+            --line-strong: rgba(255, 255, 255, 0.36);
+            --text: #ffffff;
+            --muted: #aeb5ba;
+            --dim: #747d84;
+            --yellow: #FFFF00;
+            --red: #ff4a4a;
+            --green: #65e59c;
+            --blue: #62b7ff;
+            --orange: #ffad42;
+            --radius: 8px;
+            --shadow: 0 22px 60px rgba(0, 0, 0, 0.42);
+        }
+
+        html,
+        body {
+            width: 100%;
+            height: 100%;
+            margin: 0;
+            overflow: hidden;
+            background: var(--bg);
+            color: var(--text);
+            font-family: "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+            letter-spacing: 0;
+        }
+
+        button,
+        input {
+            font: inherit;
+        }
+
+        button {
+            color: inherit;
+        }
+
+        #app {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            overflow: hidden;
+            background: #171717;
+        }
+
+        #board {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            display: block;
+            background: #171717;
+            cursor: crosshair;
+        }
+
+        .topbar,
+        .inspector,
+        .meter-rail,
+        .status-strip {
+            position: absolute;
+            z-index: 10;
+            border: 1px solid var(--line);
+            border-radius: var(--radius);
+            background: var(--panel);
+            backdrop-filter: blur(16px);
+            box-shadow: var(--shadow);
+        }
+
+        .topbar {
+            top: 14px;
+            left: 14px;
+            right: 14px;
+            min-height: 86px;
+            display: grid;
+            grid-template-columns: minmax(230px, auto) 1fr auto;
+            gap: 12px;
+            align-items: center;
+            padding: 12px;
+        }
+
+        h1 {
+            margin: 0;
+            color: #ffffff;
+            font-size: clamp(18px, 1.35vw, 25px);
+            line-height: 1.05;
+            font-weight: 760;
+        }
+
+        .speed-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            margin-top: 8px;
+            min-height: 30px;
+            padding: 5px 9px;
+            border: 1px solid rgba(255, 255, 0, 0.34);
+            border-radius: 6px;
+            background: rgba(255, 255, 0, 0.08);
+            color: #ffffd7;
+            font-size: 12px;
+            font-weight: 720;
+            white-space: nowrap;
+        }
+
+        .speed-pill::before {
+            content: "";
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: var(--yellow);
+            box-shadow: 0 0 13px var(--yellow);
+        }
+
+        .speed-controls {
+            display: inline-flex;
+            flex-wrap: wrap;
+            gap: 5px;
+            margin-top: 7px;
+        }
+
+        .speed-btn {
+            min-height: 27px;
+            border: 1px solid var(--line);
+            border-radius: 6px;
+            background: rgba(255, 255, 255, 0.055);
+            color: #ffffff;
+            padding: 4px 8px;
+            cursor: pointer;
+            font-size: 11px;
+            font-weight: 760;
+            white-space: nowrap;
+        }
+
+        .speed-btn:hover {
+            border-color: var(--line-strong);
+            background: rgba(255, 255, 255, 0.1);
+        }
+
+        .speed-btn.active {
+            border-color: rgba(255, 255, 0, 0.9);
+            background: rgba(255, 255, 0, 0.2);
+            color: #ffffcf;
+        }
+
+        .tools,
+        .control-stack {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            align-items: center;
+        }
+
+        .tools {
+            justify-content: center;
+        }
+
+        .control-stack {
+            justify-content: flex-end;
+        }
+
+        .tool-btn,
+        .control-btn {
+            min-height: 34px;
+            border: 1px solid var(--line);
+            border-radius: 6px;
+            background: rgba(255, 255, 255, 0.055);
+            padding: 7px 10px;
+            cursor: pointer;
+            transition: background 150ms ease, border-color 150ms ease, transform 150ms ease;
+            font-size: 12px;
+            font-weight: 720;
+            white-space: nowrap;
+        }
+
+        .tool-btn:hover,
+        .control-btn:hover {
+            border-color: var(--line-strong);
+            background: rgba(255, 255, 255, 0.1);
+        }
+
+        .tool-btn:active,
+        .control-btn:active {
+            transform: translateY(1px);
+        }
+
+        .tool-btn.active {
+            color: #070707;
+            border-color: rgba(255, 255, 0, 0.92);
+            background: var(--yellow);
+            box-shadow: 0 0 18px rgba(255, 255, 0, 0.22);
+        }
+
+        .control-btn.danger {
+            border-color: rgba(255, 74, 74, 0.42);
+            color: #ffd8d8;
+        }
+
+        .zoom-level {
+            min-width: 58px;
+            min-height: 34px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            border: 1px solid rgba(255, 255, 0, 0.28);
+            border-radius: 6px;
+            background: rgba(255, 255, 0, 0.07);
+            color: #ffffd2;
+            font-size: 12px;
+            font-weight: 760;
+            white-space: nowrap;
+        }
+
+        .orientation-row {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 7px;
+            margin-bottom: 10px;
+        }
+
+        .orientation-row button {
+            min-height: 31px;
+            border: 1px solid var(--line);
+            border-radius: 6px;
+            background: rgba(255, 255, 255, 0.055);
+            color: #ffffff;
+            cursor: pointer;
+            font-size: 12px;
+            font-weight: 730;
+        }
+
+        .orientation-row button.active {
+            border-color: rgba(255, 255, 0, 0.9);
+            background: rgba(255, 255, 0, 0.18);
+            color: #ffffd2;
+        }
+
+        .inspector {
+            top: 118px;
+            right: 14px;
+            width: min(320px, calc(100vw - 28px));
+            max-height: calc(100vh - 248px);
+            overflow: auto;
+        }
+
+        .panel-section {
+            padding: 13px 14px;
+            border-bottom: 1px solid var(--line);
+        }
+
+        .panel-section:last-child {
+            border-bottom: 0;
+        }
+
+        .panel-title {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            margin-bottom: 10px;
+            color: #ffffff;
+            font-size: 13px;
+            font-weight: 780;
+            text-transform: uppercase;
+        }
+
+        .selected-name {
+            color: var(--yellow);
+            text-transform: none;
+            font-size: 13px;
+            font-weight: 760;
+        }
+
+        .field {
+            display: grid;
+            grid-template-columns: 1fr auto;
+            gap: 8px;
+            align-items: center;
+            margin-top: 8px;
+            color: var(--muted);
+            font-size: 12px;
+        }
+
+        .field input {
+            width: 116px;
+            min-height: 31px;
+            padding: 6px 8px;
+            border: 1px solid var(--line);
+            border-radius: 6px;
+            background: rgba(0, 0, 0, 0.34);
+            color: #ffffff;
+            outline: 0;
+        }
+
+        .field input[type="checkbox"] {
+            width: 18px;
+            min-height: 18px;
+            accent-color: var(--yellow);
+        }
+
+        .field input:focus {
+            border-color: rgba(255, 255, 0, 0.72);
+            box-shadow: 0 0 0 2px rgba(255, 255, 0, 0.12);
+        }
+
+        .stat-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 8px;
+        }
+
+        .stat-card,
+        .meter-card {
+            min-width: 0;
+            border: 1px solid var(--line);
+            border-radius: 6px;
+            background: rgba(0, 0, 0, 0.24);
+            padding: 8px;
+        }
+
+        .stat-card span,
+        .meter-card span {
+            display: block;
+            color: var(--dim);
+            font-size: 10px;
+            font-weight: 760;
+            text-transform: uppercase;
+        }
+
+        .stat-card strong,
+        .meter-card strong {
+            display: block;
+            margin-top: 3px;
+            color: #ffffff;
+            font-size: 13px;
+            font-weight: 760;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .meter-rail {
+            right: 14px;
+            bottom: 14px;
+            width: min(700px, calc(100vw - 28px));
+            min-height: 76px;
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 8px;
+            padding: 10px;
+        }
+
+        .meter-card strong {
+            color: #ffb0b0;
+            font-size: 16px;
+        }
+
+        .status-strip {
+            left: 14px;
+            bottom: 14px;
+            width: min(440px, calc(100vw - 28px));
+            min-height: 48px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px 12px;
+            color: var(--muted);
+            font-size: 12px;
+        }
+
+        .status-dot {
+            width: 9px;
+            height: 9px;
+            flex: 0 0 auto;
+            border-radius: 50%;
+            background: var(--green);
+            box-shadow: 0 0 12px var(--green);
+        }
+
+        .status-strip.warn .status-dot {
+            background: var(--orange);
+            box-shadow: 0 0 12px var(--orange);
+        }
+
+        .status-strip.bad .status-dot {
+            background: var(--red);
+            box-shadow: 0 0 12px var(--red);
+        }
+
+        @media (max-width: 980px) {
+            .topbar {
+                grid-template-columns: 1fr;
+                align-items: stretch;
+            }
+
+            .tools,
+            .control-stack {
+                justify-content: flex-start;
+            }
+
+            .inspector {
+                top: auto;
+                right: 14px;
+                bottom: 104px;
+                max-height: 40vh;
+            }
+
+            .meter-rail {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+                width: min(470px, calc(100vw - 28px));
+            }
+        }
+
+        @media (max-width: 620px) {
+            .topbar {
+                top: 8px;
+                left: 8px;
+                right: 8px;
+                padding: 9px;
+                gap: 8px;
+            }
+
+            h1 {
+                font-size: 17px;
+            }
+
+            .speed-pill {
+                font-size: 11px;
+            }
+
+            .tool-btn,
+            .control-btn {
+                min-height: 31px;
+                padding: 6px 8px;
+                font-size: 11px;
+            }
+
+            .inspector {
+                left: 8px;
+                right: 8px;
+                bottom: 168px;
+                width: auto;
+                max-height: 34vh;
+            }
+
+            .meter-rail {
+                left: 8px;
+                right: 8px;
+                bottom: 62px;
+                width: auto;
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+
+            .status-strip {
+                left: 8px;
+                right: 8px;
+                bottom: 8px;
+                width: auto;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div id="app">
+        <canvas id="board" aria-label="Interactive circuit workspace"></canvas>
+
+        <header class="topbar">
+            <div>
+                <h1>Interactive Circuit Simulator</h1>
+                <div class="speed-pill" id="speedPill">Simulation speed: 1/60 real time</div>
+                <div class="speed-controls" aria-label="Simulation speed multiplier">
+                    <button class="speed-btn active" type="button" data-speed="1" aria-pressed="true">Default</button>
+                    <button class="speed-btn" type="button" data-speed="6" aria-pressed="false">6x</button>
+                    <button class="speed-btn" type="button" data-speed="60" aria-pressed="false">60x</button>
+                    <button class="speed-btn" type="button" data-speed="600" aria-pressed="false">600x</button>
+                </div>
+            </div>
+            <nav class="tools" aria-label="Circuit tools">
+                <button class="tool-btn active" type="button" data-tool="select">Select</button>
+                <button class="tool-btn" type="button" data-tool="wire">Wire</button>
+                <button class="tool-btn" type="button" data-tool="battery">DC Source</button>
+                <button class="tool-btn" type="button" data-tool="acGenerator">AC Gen</button>
+                <button class="tool-btn" type="button" data-tool="dcGenerator">DC Gen</button>
+                <button class="tool-btn" type="button" data-tool="resistor">Resistor</button>
+                <button class="tool-btn" type="button" data-tool="inductor">Inductor</button>
+                <button class="tool-btn" type="button" data-tool="capacitor">Capacitor</button>
+                <button class="tool-btn" type="button" data-tool="transformer">Transformer</button>
+                <button class="tool-btn" type="button" data-tool="dcMotor">DC Motor</button>
+                <button class="tool-btn" type="button" data-tool="acMotor">AC Motor</button>
+                <button class="tool-btn" type="button" data-tool="voltmeter">Voltmeter</button>
+                <button class="tool-btn" type="button" data-tool="ammeter">Ammeter</button>
+                <button class="tool-btn" type="button" data-tool="ground">Ground/Neutral</button>
+                <button class="tool-btn" type="button" data-tool="delete">Delete</button>
+            </nav>
+            <div class="control-stack">
+                <button class="control-btn" type="button" id="playBtn">Pause</button>
+                <button class="control-btn" type="button" id="resetBtn">Reset</button>
+                <button class="control-btn" type="button" id="dcExampleBtn">DC Loop</button>
+                <button class="control-btn" type="button" id="acExampleBtn">AC RLC</button>
+                <button class="control-btn" type="button" id="zoomOutBtn" aria-label="Zoom out">-</button>
+                <span class="zoom-level" id="zoomLevel">100%</span>
+                <button class="control-btn" type="button" id="zoomInBtn" aria-label="Zoom in">+</button>
+                <button class="control-btn" type="button" id="zoomResetBtn">View</button>
+                <button class="control-btn danger" type="button" id="clearBtn">Clear</button>
+            </div>
+        </header>
+
+        <aside class="inspector" aria-label="Inspector">
+            <section class="panel-section">
+                <div class="panel-title">Selection <span class="selected-name" id="selectedName">None</span></div>
+                <div id="statsPanel" class="stat-grid"></div>
+            </section>
+            <section class="panel-section">
+                <div class="panel-title">Properties</div>
+                <div id="propertiesPanel"></div>
+            </section>
+            <section class="panel-section">
+                <div class="panel-title">Wire Model</div>
+                <div class="field">
+                    <label for="globalWireRho">Default linear resistance, ohm/m</label>
+                    <input id="globalWireRho" type="number" step="0.0005" min="0" value="0.02">
+                </div>
+                <div class="field">
+                    <label for="globalWireLength">Default wire length, m</label>
+                    <input id="globalWireLength" type="number" step="0.1" min="0" value="0.1">
+                </div>
+                <div class="field">
+                    <label for="showWireLabels">New wires show labels</label>
+                    <input id="showWireLabels" type="checkbox">
+                </div>
+            </section>
+            <section class="panel-section">
+                <div class="panel-title">Display</div>
+                <div class="field">
+                    <label for="displayZeroMicro">Zero below, micro-units</label>
+                    <input id="displayZeroMicro" type="number" step="0.1" min="0" value="1">
+                </div>
+            </section>
+        </aside>
+
+        <section class="meter-rail" id="meterRail" aria-label="Meter readings"></section>
+
+        <div class="status-strip" id="statusStrip">
+            <span class="status-dot"></span>
+            <span id="statusText">Solver ready</span>
+        </div>
+    </div>
+
+    <script>
+        (() => {
+            "use strict";
+
+            const SIM_SPEED = 1 / 60;
+            const TAU = Math.PI * 2;
+            const YELLOW = "#FFFF00";
+            const RED = "#ff4a4a";
+            const WHITE = "#ffffff";
+            const BACKGROUND = "#171717";
+            const GMIN = 1e-9;
+            const MIN_R = 1e-6;
+            const MAX_SIM_STEP = 1 / 600;
+            const MAX_HISTORY = 3600;
+            const METER_AVERAGE_WINDOW = 1.5;
+            const WIRE_STUB = 22;
+            const MIN_ZOOM = 0.35;
+            const MAX_ZOOM = 2.8;
+
+            const canvas = document.getElementById("board");
+            const ctx = canvas.getContext("2d");
+            const toolButtons = Array.from(document.querySelectorAll("[data-tool]"));
+            const speedButtons = Array.from(document.querySelectorAll("[data-speed]"));
+            const speedPill = document.getElementById("speedPill");
+            const playBtn = document.getElementById("playBtn");
+            const resetBtn = document.getElementById("resetBtn");
+            const dcExampleBtn = document.getElementById("dcExampleBtn");
+            const acExampleBtn = document.getElementById("acExampleBtn");
+            const zoomOutBtn = document.getElementById("zoomOutBtn");
+            const zoomInBtn = document.getElementById("zoomInBtn");
+            const zoomResetBtn = document.getElementById("zoomResetBtn");
+            const zoomLevel = document.getElementById("zoomLevel");
+            const clearBtn = document.getElementById("clearBtn");
+            const selectedName = document.getElementById("selectedName");
+            const statsPanel = document.getElementById("statsPanel");
+            const propertiesPanel = document.getElementById("propertiesPanel");
+            const meterRail = document.getElementById("meterRail");
+            const globalWireRho = document.getElementById("globalWireRho");
+            const globalWireLength = document.getElementById("globalWireLength");
+            const showWireLabels = document.getElementById("showWireLabels");
+            const displayZeroMicro = document.getElementById("displayZeroMicro");
+            const statusStrip = document.getElementById("statusStrip");
+            const statusText = document.getElementById("statusText");
+
+            const meta = {
+                battery: { name: "DC Source", terms: ["+", "-"], w: 132, h: 70, defaults: { voltage: 12, internalResistance: 0.2 } },
+                acGenerator: { name: "AC Generator", terms: ["L", "N"], w: 142, h: 84, defaults: { voltageRms: 24, frequency: 60, internalResistance: 0.35, phaseDeg: 0 } },
+                dcGenerator: { name: "DC Generator", terms: ["+", "-"], w: 142, h: 84, defaults: { rpm: 1800, voltsPerRpm: 0.024, internalResistance: 0.45, ripple: 0.04 } },
+                resistor: { name: "Resistor", terms: ["A", "B"], w: 132, h: 58, defaults: { resistance: 100 } },
+                inductor: { name: "Inductor", terms: ["A", "B"], w: 132, h: 58, defaults: { inductance: 0.08, resistance: 0.35 } },
+                capacitor: { name: "Capacitor", terms: ["A", "B"], w: 118, h: 62, defaults: { capacitance: 0.001, leakageResistance: 1000000 } },
+                transformer: { name: "Transformer", terms: ["L1", "L2", "R1", "R2"], w: 166, h: 112, defaults: { primarySide: 0, turnsRatio: 1, primaryInductance: 1.2, windingResistance: 0.35, coupling: 0.985 } },
+                dcMotor: { name: "DC Motor", terms: ["+", "-"], w: 150, h: 92, defaults: { resistance: 2.2, inductance: 0.035, torqueConstant: 0.08, backEmfConstant: 0.08, inertia: 0.018, loadTorque: 0.018, damping: 0.002 } },
+                acMotor: { name: "AC Motor", terms: ["L", "N"], w: 150, h: 92, defaults: { resistance: 8, inductance: 0.12, frequency: 60, poles: 2, loadTorque: 0.045, inertia: 0.035 } },
+                voltmeter: { name: "Voltmeter", terms: ["V+", "V-"], w: 96, h: 82, defaults: { resistance: 10000000 } },
+                ammeter: { name: "Ammeter", terms: ["A+", "A-"], w: 96, h: 82, defaults: { burdenResistance: 0.03 } },
+                ground: { name: "Ground / Neutral", terms: ["G"], w: 104, h: 82, defaults: { referenceResistance: 0.000001 } }
+            };
+
+            const props = {
+                battery: [["voltage", "Voltage, V", -600, 600, 0.1], ["internalResistance", "Internal resistance, ohm", 0.0001, 1000, 0.01]],
+                acGenerator: [["voltageRms", "Voltage RMS, V", 0, 20000, 0.1], ["frequency", "Frequency, Hz", 0.1, 500, 0.1], ["internalResistance", "Internal resistance, ohm", 0.0001, 1000, 0.01], ["phaseDeg", "Phase, deg", -360, 360, 1]],
+                dcGenerator: [["rpm", "Speed, rpm", -12000, 12000, 10], ["voltsPerRpm", "Voltage constant, V/rpm", -1, 1, 0.001], ["internalResistance", "Internal resistance, ohm", 0.0001, 1000, 0.01], ["ripple", "Ripple, pu", 0, 0.5, 0.01]],
+                resistor: [["resistance", "Resistance, ohm", 0.0001, 10000000, 0.1]],
+                inductor: [["inductance", "Inductance, H", 0.000001, 1000, 0.001], ["resistance", "Winding resistance, ohm", 0, 1000, 0.01]],
+                capacitor: [["capacitance", "Capacitance, F", 0.000000001, 10, 0.000001], ["leakageResistance", "Leakage resistance, ohm", 1, 1000000000, 1]],
+                transformer: [["turnsRatio", "Secondary / primary turns ratio", 0.01, 100, 0.01], ["primaryInductance", "Primary inductance, H", 0.000001, 10000, 0.001], ["windingResistance", "Primary winding resistance, ohm", 0, 10000, 0.01], ["coupling", "Magnetic coupling, pu", 0, 0.999, 0.001]],
+                dcMotor: [["resistance", "Winding resistance, ohm", 0.001, 1000, 0.01], ["inductance", "Winding inductance, H", 0.000001, 100, 0.001], ["torqueConstant", "Torque constant, N m/A", 0.001, 10, 0.001], ["backEmfConstant", "Back EMF constant, V/(rad/s)", 0.001, 10, 0.001], ["loadTorque", "Load torque, N m", 0, 100, 0.001], ["inertia", "Rotor inertia, kg m2", 0.0001, 10, 0.001]],
+                acMotor: [["resistance", "Stator resistance, ohm", 0.001, 1000, 0.01], ["inductance", "Stator inductance, H", 0.000001, 100, 0.001], ["frequency", "Rated frequency, Hz", 0.1, 500, 0.1], ["poles", "Poles, count", 2, 12, 2], ["loadTorque", "Load torque, N m", 0, 100, 0.001], ["inertia", "Rotor inertia, kg m2", 0.0001, 10, 0.001]],
+                voltmeter: [["resistance", "Input resistance, ohm", 1000, 10000000000, 1000]],
+                ammeter: [["burdenResistance", "Burden resistance, ohm", 0.0001, 100, 0.001]],
+                ground: [["referenceResistance", "Reference resistance, ohm", 0.000001, 10, 0.000001]]
+            };
+
+            let components = [];
+            let wires = [];
+            let nextId = 1;
+            let activeTool = "select";
+            let selected = null;
+            let selectedKind = null;
+            let multiSelection = [];
+            let marquee = null;
+            let hoveredTerminal = null;
+            let hoveredWire = null;
+            let wireStart = null;
+            let wireCorners = [];
+            let looseNodes = [];
+            let pointer = { x: 0, y: 0 };
+            let dragging = null;
+            let panning = null;
+            let camera = { x: 0, y: 0, scale: 1 };
+            let playing = true;
+            let speedMultiplier = 1;
+            let simTime = 0;
+            let lastStamp = 0;
+            let visualTime = 0;
+            let solverStatus = { level: "ok", message: "Solver ready" };
+            let componentTextRotation = 0;
+
+            init();
+
+            function init() {
+                window.addEventListener("resize", resizeCanvas);
+                resizeCanvas();
+                installEvents();
+                updateSpeedControls();
+                loadDcExample();
+                requestAnimationFrame(animate);
+            }
+
+            function installEvents() {
+                toolButtons.forEach((button) => button.addEventListener("click", () => setTool(button.dataset.tool)));
+                speedButtons.forEach((button) => button.addEventListener("click", () => setSpeedMultiplier(Number(button.dataset.speed) || 1)));
+                playBtn.addEventListener("click", () => {
+                    playing = !playing;
+                    playBtn.textContent = playing ? "Pause" : "Run";
+                });
+                resetBtn.addEventListener("click", () => {
+                    simTime = 0;
+                    components.forEach(resetComponentState);
+                    setStatus("ok", "Simulation reset");
+                });
+                dcExampleBtn.addEventListener("click", loadDcExample);
+                acExampleBtn.addEventListener("click", loadAcExample);
+                zoomOutBtn.addEventListener("click", () => zoomAt(camera.scale / 1.18));
+                zoomInBtn.addEventListener("click", () => zoomAt(camera.scale * 1.18));
+                zoomResetBtn.addEventListener("click", resetView);
+                clearBtn.addEventListener("click", clearWorkspace);
+                [globalWireRho, globalWireLength, showWireLabels].forEach((input) => {
+                    input.addEventListener("input", () => setStatus("ok", "Wire model updated"));
+                });
+                displayZeroMicro.addEventListener("input", () => {
+                    renderInspectorStatsOnly();
+                    renderMeterRail();
+                    setStatus("ok", "Display rounding updated");
+                });
+                canvas.addEventListener("pointerdown", onPointerDown);
+                canvas.addEventListener("pointermove", onPointerMove);
+                canvas.addEventListener("pointerup", onPointerUp);
+                canvas.addEventListener("pointercancel", onPointerUp);
+                canvas.addEventListener("wheel", onWheel, { passive: false });
+                canvas.addEventListener("auxclick", (event) => {
+                    if (event.button === 1) event.preventDefault();
+                });
+                canvas.addEventListener("pointerleave", () => {
+                    hoveredTerminal = null;
+                    hoveredWire = null;
+                    if (!marquee && !panning) dragging = null;
+                });
+                canvas.addEventListener("dblclick", () => {
+                    if (hoveredTerminal) setTool("wire");
+                });
+                window.addEventListener("keydown", (event) => {
+                    if (isEditingInput(event.target)) return;
+                    if (event.key === "Delete" || event.key === "Backspace") deleteSelection();
+                    if (event.key === "Escape") {
+                        wireStart = null;
+                        wireCorners = [];
+                        dragging = null;
+                        marquee = null;
+                        setTool("select");
+                    }
+                });
+            }
+
+            function setTool(tool) {
+                activeTool = tool;
+                marquee = null;
+                if (tool !== "wire") {
+                    wireStart = null;
+                    wireCorners = [];
+                }
+                toolButtons.forEach((button) => button.classList.toggle("active", button.dataset.tool === tool));
+            }
+
+            function setSpeedMultiplier(multiplier) {
+                speedMultiplier = [1, 6, 60, 600].includes(multiplier) ? multiplier : 1;
+                updateSpeedControls();
+                setStatus("ok", `Simulation speed set to ${speedMultiplier === 1 ? "default" : `${speedMultiplier}x`}`);
+            }
+
+            function updateSpeedControls() {
+                speedButtons.forEach((button) => {
+                    const active = Number(button.dataset.speed) === speedMultiplier;
+                    button.classList.toggle("active", active);
+                    button.setAttribute("aria-pressed", active ? "true" : "false");
+                });
+                speedPill.textContent = speedMultiplier === 1
+                    ? "Simulation speed: 1/60 real time"
+                    : `Simulation speed: ${speedMultiplier}x base (${speedRatioText(speedMultiplier)})`;
+            }
+
+            function speedRatioText(multiplier) {
+                if (multiplier === 60) return "real time";
+                const divisor = gcd(multiplier, 60);
+                return `${multiplier / divisor}/${60 / divisor} real time`;
+            }
+
+            function gcd(a, b) {
+                let x = Math.abs(a);
+                let y = Math.abs(b);
+                while (y) [x, y] = [y, x % y];
+                return x || 1;
+            }
+
+            function resizeCanvas() {
+                const dpr = Math.min(window.devicePixelRatio || 1, 2);
+                const rect = canvas.getBoundingClientRect();
+                canvas.width = Math.max(320, Math.floor(rect.width * dpr));
+                canvas.height = Math.max(240, Math.floor(rect.height * dpr));
+                ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+                updateZoomLabel();
+            }
+
+            function animate(stamp) {
+                requestAnimationFrame(animate);
+                const realDt = lastStamp ? Math.min((stamp - lastStamp) / 1000, 0.05) : 0;
+                lastStamp = stamp;
+                visualTime += realDt;
+                if (playing && realDt > 0) runSimulation(realDt * SIM_SPEED * speedMultiplier);
+                draw();
+            }
+
+            function runSimulation(totalDt) {
+                let remaining = Math.max(0, totalDt);
+                let steps = 0;
+                while (remaining > 1e-10) {
+                    const dt = Math.min(MAX_SIM_STEP, remaining);
+                    stepSimulation(dt, false);
+                    remaining -= dt;
+                    steps++;
+                }
+                if (steps) {
+                    applyStatus(solverStatus.level, solverStatus.message);
+                    renderInspectorStatsOnly();
+                    renderMeterRail();
+                }
+            }
+
+            function stepSimulation(dt, updatePanels = true) {
+                simTime += dt;
+                const result = solveCircuit(dt);
+                if (result.ok) {
+                    updateDynamicStates(dt);
+                    solverStatus = { level: "ok", message: result.warning || "Solver ready" };
+                } else {
+                    solverStatus = { level: "bad", message: result.message || "Solver error" };
+                }
+                if (updatePanels) {
+                    applyStatus(solverStatus.level, solverStatus.message);
+                    renderInspectorStatsOnly();
+                    renderMeterRail();
+                }
+            }
+
+            function setStatus(level, message) {
+                solverStatus = { level, message };
+                applyStatus(level, message);
+            }
+
+            function applyStatus(level, message) {
+                statusStrip.classList.toggle("warn", level === "warn");
+                statusStrip.classList.toggle("bad", level === "bad");
+                statusText.textContent = message;
+            }
+
+            function addComponent(type, x, y, overrides = {}) {
+                const m = meta[type];
+                const comp = {
+                    id: "c" + nextId++,
+                    type,
+                    name: m.name,
+                    x,
+                    y,
+                    rotation: 0,
+                    values: { ...m.defaults, ...overrides },
+                    state: {},
+                    readings: {},
+                    history: []
+                };
+                resetComponentState(comp);
+                components.push(comp);
+                return comp;
+            }
+
+            function resetComponentState(comp) {
+                comp.state = { capVoltage: 0, inductorCurrent: 0, transformerLeftCurrent: 0, transformerRightCurrent: 0, theta: 0, omega: 0, torque: 0, slip: 1, generatedVoltage: 0, seriesDenom: 1, seriesBackEmf: 0, seriesLOverDt: 0 };
+                comp.readings = { voltage: 0, current: 0, power: 0, rmsVoltage: 0, rmsCurrent: 0, avgVoltage: 0, avgCurrent: 0, avgPower: 0 };
+                comp.history = [];
+            }
+
+            function resetTransformerState(comp) {
+                comp.state.transformerLeftCurrent = 0;
+                comp.state.transformerRightCurrent = 0;
+                comp.readings.leftCurrent = 0;
+                comp.readings.rightCurrent = 0;
+                comp.readings.primaryCurrent = 0;
+                comp.readings.secondaryCurrent = 0;
+            }
+
+            function addWire(from, to, rho = defaultWireRho(), lengthMeters = defaultWireLength(), corners = [], showLabel = defaultWireLabelVisible()) {
+                if (!from || !to || sameTerminal(from, to)) return null;
+                const duplicate = wires.find((wire) => sameTerminal(wire.from, from) && sameTerminal(wire.to, to) || sameTerminal(wire.from, to) && sameTerminal(wire.to, from));
+                if (duplicate) return duplicate;
+                const cleanedCorners = cleanCorners(corners);
+                const wire = {
+                    id: "w" + nextId++,
+                    from: { ...from },
+                    to: { ...to },
+                    rho: Math.max(0, Number(rho) || 0),
+                    lengthMeters: Math.max(0, Number(lengthMeters) || 0),
+                    corners: cleanedCorners,
+                    current: 0,
+                    voltage: 0,
+                    resistance: 0,
+                    showLabel: Boolean(showLabel)
+                };
+                wires.push(wire);
+                return wire;
+            }
+
+            function defaultWireRho() {
+                const value = Number(globalWireRho.value);
+                return Number.isFinite(value) && value >= 0 ? value : 0.02;
+            }
+
+            function defaultWireLength() {
+                const value = Number(globalWireLength.value);
+                return Number.isFinite(value) && value >= 0 ? value : 0.1;
+            }
+
+            function defaultWireLabelVisible() {
+                return !showWireLabels || showWireLabels.checked;
+            }
+
+            function loadDcExample() {
+                components = [];
+                wires = [];
+                looseNodes = [];
+                clearSelection();
+                wireStart = null;
+                wireCorners = [];
+                simTime = 0;
+                nextId = 1;
+                const source = addComponent("battery", 210, 280, { voltage: 24, internalResistance: 0.18 });
+                const meter = addComponent("ammeter", 395, 280, { burdenResistance: 0.025 });
+                const resistor = addComponent("resistor", 575, 280, { resistance: 80 });
+                const motor = addComponent("dcMotor", 790, 280, { resistance: 3.2, loadTorque: 0.028 });
+                const voltmeter = addComponent("voltmeter", 790, 430);
+                addWire(ref(source, 0), ref(meter, 0), 0.02, 1.8);
+                addWire(ref(meter, 1), ref(resistor, 0), 0.02, 1.6);
+                addWire(ref(resistor, 1), ref(motor, 0), 0.02, 2.2);
+                addWire(ref(motor, 1), ref(source, 1), 0.02, 3.5);
+                addWire(ref(voltmeter, 0), ref(motor, 0), 0.02, 0.8);
+                addWire(ref(voltmeter, 1), ref(motor, 1), 0.02, 0.8);
+                setSingleSelection("component", source.id);
+                setTool("select");
+                renderInspector();
+                setStatus("ok", "DC loop loaded");
+            }
+
+            function loadAcExample() {
+                components = [];
+                wires = [];
+                looseNodes = [];
+                clearSelection();
+                wireStart = null;
+                wireCorners = [];
+                simTime = 0;
+                nextId = 1;
+                const gen = addComponent("acGenerator", 205, 305, { voltageRms: 120, frequency: 60, internalResistance: 0.6 });
+                const resistor = addComponent("resistor", 430, 305, { resistance: 55 });
+                const inductor = addComponent("inductor", 640, 305, { inductance: 0.16, resistance: 1.2 });
+                const capacitor = addComponent("capacitor", 835, 305, { capacitance: 0.00012, leakageResistance: 2000000 });
+                const motor = addComponent("acMotor", 1045, 305, { resistance: 10, inductance: 0.09, loadTorque: 0.08 });
+                const voltmeter = addComponent("voltmeter", 640, 455);
+                addWire(ref(gen, 0), ref(resistor, 0), 0.02, 2);
+                addWire(ref(resistor, 1), ref(inductor, 0), 0.02, 1.6);
+                addWire(ref(inductor, 1), ref(capacitor, 0), 0.02, 1.4);
+                addWire(ref(capacitor, 1), ref(motor, 0), 0.02, 2.2);
+                addWire(ref(motor, 1), ref(gen, 1), 0.02, 5.2);
+                addWire(ref(voltmeter, 0), ref(inductor, 0), 0.02, 1.1);
+                addWire(ref(voltmeter, 1), ref(capacitor, 1), 0.02, 1.1);
+                setSingleSelection("component", gen.id);
+                setTool("select");
+                renderInspector();
+                setStatus("ok", "AC RLC loaded");
+            }
+
+            function clearWorkspace() {
+                components = [];
+                wires = [];
+                looseNodes = [];
+                clearSelection();
+                wireStart = null;
+                wireCorners = [];
+                simTime = 0;
+                renderInspector();
+                renderMeterRail();
+                setStatus("warn", "Workspace cleared");
+            }
+
+            function onPointerDown(event) {
+                if (event.button === 1) {
+                    event.preventDefault();
+                    const screen = screenPointFromEvent(event);
+                    panning = { pointerId: event.pointerId, startX: screen.x, startY: screen.y, cameraX: camera.x, cameraY: camera.y };
+                    if (canvas.setPointerCapture && event.pointerId !== undefined) canvas.setPointerCapture(event.pointerId);
+                    canvas.style.cursor = "grabbing";
+                    return;
+                }
+                pointer = pointerFromEvent(event);
+                if (canvas.setPointerCapture && event.pointerId !== undefined) canvas.setPointerCapture(event.pointerId);
+                hoveredTerminal = findTerminal(pointer.x, pointer.y);
+                hoveredWire = findWire(pointer.x, pointer.y);
+                marquee = null;
+
+                if (isComponentTool(activeTool)) {
+                    const comp = addComponent(activeTool, pointer.x, pointer.y);
+                    if (!snapComponentToLooseConnectors(comp) && hoveredWire) snapComponentOntoWire(comp, hoveredWire, pointer.x, pointer.y);
+                    setSingleSelection("component", comp.id);
+                    setTool("select");
+                    renderInspector();
+                    return;
+                }
+
+                if (activeTool === "wire") {
+                    if (!wireStart && hoveredTerminal) {
+                        wireStart = { ...hoveredTerminal };
+                        wireCorners = [];
+                    } else if (wireStart && hoveredTerminal && !sameTerminal(wireStart, hoveredTerminal)) {
+                        addWire(wireStart, hoveredTerminal, defaultWireRho(), defaultWireLength(), wireCorners);
+                        wireStart = null;
+                        wireCorners = [];
+                    } else if (wireStart) {
+                        const corner = snapWireCorner(lastWireDraftPoint(), pointer);
+                        if (dist(corner.x, corner.y, lastWireDraftPoint().x, lastWireDraftPoint().y) > 8) {
+                            wireCorners.push(corner);
+                        }
+                    }
+                    return;
+                }
+
+                if (activeTool === "delete") {
+                    if (hoveredTerminal && getComponent(hoveredTerminal.compId)) deleteComponent(hoveredTerminal.compId);
+                    else if (hoveredTerminal) deleteLooseNode(hoveredTerminal.compId);
+                    else if (hoveredWire) deleteWire(hoveredWire.id);
+                    else {
+                        const hit = findComponent(pointer.x, pointer.y);
+                        if (hit) deleteComponent(hit.id);
+                    }
+                    clearSelection();
+                    renderInspector();
+                    return;
+                }
+
+                const comp = findComponent(pointer.x, pointer.y);
+                if (comp) {
+                    setSingleSelection("component", comp.id);
+                    dragging = { id: comp.id, dx: pointer.x - comp.x, dy: pointer.y - comp.y };
+                } else if (hoveredTerminal && !getComponent(hoveredTerminal.compId)) {
+                    setSingleSelection("node", hoveredTerminal.compId);
+                    dragging = null;
+                } else if (hoveredWire) {
+                    setSingleSelection("wire", hoveredWire.id);
+                    dragging = null;
+                } else {
+                    clearSelection();
+                    marquee = { startX: pointer.x, startY: pointer.y, x: pointer.x, y: pointer.y, active: true };
+                }
+                renderInspector();
+            }
+
+            function onPointerMove(event) {
+                if (panning) {
+                    const screen = screenPointFromEvent(event);
+                    camera.x = panning.cameraX + screen.x - panning.startX;
+                    camera.y = panning.cameraY + screen.y - panning.startY;
+                    updateZoomLabel();
+                    return;
+                }
+                pointer = pointerFromEvent(event);
+                hoveredTerminal = findTerminal(pointer.x, pointer.y);
+                hoveredWire = findWire(pointer.x, pointer.y, dragging ? dragging.id : null);
+                if (marquee && marquee.active) {
+                    marquee.x = pointer.x;
+                    marquee.y = pointer.y;
+                    selectObjectsInRect(normalizedMarqueeRect(marquee), true);
+                    return;
+                }
+                if (dragging) {
+                    const comp = getComponent(dragging.id);
+                    if (comp) {
+                        comp.x = snap(pointer.x - dragging.dx, 10);
+                        comp.y = snap(pointer.y - dragging.dy, 10);
+                    }
+                }
+            }
+
+            function onPointerUp(event) {
+                if (panning) {
+                    if (event && canvas.releasePointerCapture && event.pointerId !== undefined) {
+                        try {
+                            canvas.releasePointerCapture(event.pointerId);
+                        } catch (error) {
+                            // Pointer capture can already be gone after leaving the canvas.
+                        }
+                    }
+                    panning = null;
+                    canvas.style.cursor = "";
+                    return;
+                }
+                if (event) {
+                    pointer = pointerFromEvent(event);
+                    if (canvas.releasePointerCapture && event.pointerId !== undefined) {
+                        try {
+                            canvas.releasePointerCapture(event.pointerId);
+                        } catch (error) {
+                            // Pointer capture can already be gone after leaving the canvas.
+                        }
+                    }
+                }
+                if (marquee && marquee.active) {
+                    marquee.x = pointer.x;
+                    marquee.y = pointer.y;
+                    const rect = normalizedMarqueeRect(marquee);
+                    const wasClick = Math.max(rect.width, rect.height) < 6 / camera.scale;
+                    marquee = null;
+                    if (!wasClick) selectObjectsInRect(rect);
+                    else clearSelection();
+                    renderInspector();
+                    return;
+                }
+                if (dragging) {
+                    const comp = getComponent(dragging.id);
+                    const targetWire = comp ? findWire(pointer.x, pointer.y, comp.id) : null;
+                    if (comp && snapComponentToLooseConnectors(comp)) {
+                        setSingleSelection("component", comp.id);
+                        renderInspector();
+                    } else if (comp && targetWire) {
+                        snapComponentOntoWire(comp, targetWire, pointer.x, pointer.y);
+                        setSingleSelection("component", comp.id);
+                        renderInspector();
+                    }
+                }
+                dragging = null;
+            }
+
+            function pointerFromEvent(event) {
+                return screenToWorld(screenPointFromEvent(event));
+            }
+
+            function screenPointFromEvent(event) {
+                const rect = canvas.getBoundingClientRect();
+                return { x: event.clientX - rect.left, y: event.clientY - rect.top };
+            }
+
+            function screenToWorld(point) {
+                return { x: (point.x - camera.x) / camera.scale, y: (point.y - camera.y) / camera.scale };
+            }
+
+            function worldToScreen(point) {
+                return { x: point.x * camera.scale + camera.x, y: point.y * camera.scale + camera.y };
+            }
+
+            function onWheel(event) {
+                event.preventDefault();
+                const screen = screenPointFromEvent(event);
+                const factor = Math.exp(-event.deltaY * 0.0012);
+                zoomAt(camera.scale * factor, screen);
+            }
+
+            function zoomAt(scale, focalScreen = { x: canvas.clientWidth / 2, y: canvas.clientHeight / 2 }) {
+                const focusWorld = screenToWorld(focalScreen);
+                camera.scale = clamp(scale, MIN_ZOOM, MAX_ZOOM);
+                camera.x = focalScreen.x - focusWorld.x * camera.scale;
+                camera.y = focalScreen.y - focusWorld.y * camera.scale;
+                updateZoomLabel();
+            }
+
+            function resetView() {
+                camera = { x: 0, y: 0, scale: 1 };
+                updateZoomLabel();
+                setStatus("ok", "View reset");
+            }
+
+            function updateZoomLabel() {
+                if (zoomLevel) zoomLevel.textContent = `${Math.round(camera.scale * 100)}%`;
+            }
+
+            function setSingleSelection(kind, id) {
+                selected = id;
+                selectedKind = kind;
+                multiSelection = [];
+                marquee = null;
+            }
+
+            function clearSelection() {
+                selected = null;
+                selectedKind = null;
+                multiSelection = [];
+                marquee = null;
+            }
+
+            function isSelectedObject(kind, id) {
+                return selectedKind === kind && selected === id || multiSelection.some((item) => item.kind === kind && item.id === id);
+            }
+
+            function selectionCounts() {
+                return multiSelection.reduce((counts, item) => {
+                    counts[item.kind] = (counts[item.kind] || 0) + 1;
+                    return counts;
+                }, {});
+            }
+
+            function selectObjectsInRect(rect, live = false) {
+                const hits = [];
+                const seen = new Set();
+                const add = (kind, id) => {
+                    const keyName = `${kind}:${id}`;
+                    if (!id || seen.has(keyName)) return;
+                    seen.add(keyName);
+                    hits.push({ kind, id });
+                };
+
+                components.forEach((comp) => {
+                    const bounds = componentBounds(comp);
+                    const compRect = {
+                        left: comp.x - bounds.halfW - 8,
+                        top: comp.y - bounds.halfH - 8,
+                        right: comp.x + bounds.halfW + 8,
+                        bottom: comp.y + bounds.halfH + 8
+                    };
+                    if (rectsIntersect(rect, compRect)) add("component", comp.id);
+                });
+
+                wires.forEach((wire) => {
+                    const path = getWirePath(wire);
+                    const hit = path.some((point) => pointInRect(point, rect)) || path.some((point, index) => index > 0 && segmentIntersectsRect(path[index - 1], point, rect));
+                    if (hit) add("wire", wire.id);
+                });
+
+                looseNodes.forEach((node) => {
+                    if (pointInRect(node, expandRect(rect, 7))) add("node", node.id);
+                });
+
+                if (!live && hits.length === 1) {
+                    setSingleSelection(hits[0].kind, hits[0].id);
+                    return hits;
+                }
+
+                selected = null;
+                selectedKind = null;
+                multiSelection = hits;
+                if (live) renderInspector();
+                return hits;
+            }
+
+            function insertAmmeterOnWire(wire, x, y) {
+                const path = getWirePath(wire);
+                const hit = projectPointOnPath(path, { x, y });
+                const meter = addComponent("ammeter", hit.point.x, hit.point.y);
+                meter.rotation = hit.angle;
+                const ratio = clamp(hit.length / Math.max(1, drawnWireLength(wire)), 0.1, 0.9);
+                const firstLength = wire.lengthMeters * ratio;
+                const secondLength = Math.max(0, wire.lengthMeters - firstLength);
+                const original = { ...wire, from: { ...wire.from }, to: { ...wire.to } };
+                const beforeCorners = path.slice(1, hit.segmentIndex + 1);
+                const afterCorners = path.slice(hit.segmentIndex + 1, -1);
+                deleteWire(wire.id);
+                addWire(original.from, ref(meter, 0), original.rho, firstLength, beforeCorners, original.showLabel !== false);
+                addWire(ref(meter, 1), original.to, original.rho, secondLength, afterCorners, original.showLabel !== false);
+                return meter;
+            }
+
+            function snapComponentOntoWire(comp, wire, x, y) {
+                if (!comp || !wire || wireReferencesComponent(wire, comp.id)) return false;
+                if (meta[comp.type].terms.length !== 2) return false;
+                const path = getWirePath(wire);
+                const total = pathLength(path);
+                if (path.length < 2 || total < 4) return false;
+                const hit = projectPointOnPath(path, { x, y });
+                if (hit.distance > 30) return false;
+
+                const halfSpan = Math.min(meta[comp.type].w / 2, Math.max(8, total * 0.42));
+                const centerLength = clamp(hit.length, halfSpan, Math.max(halfSpan, total - halfSpan));
+                const startLength = clamp(centerLength - halfSpan, 0, total);
+                const endLength = clamp(centerLength + halfSpan, 0, total);
+                const center = pointAlongPathByLength(path, centerLength);
+                const terminalA = pointAlongPathByLength(path, startLength);
+                const terminalB = pointAlongPathByLength(path, endLength);
+
+                comp.x = center.x;
+                comp.y = center.y;
+                comp.rotation = hit.angle;
+
+                const nodeA = createLooseNode(terminalA);
+                const nodeB = createLooseNode(terminalB);
+                const originalCorners = (wire.corners || []).map((corner) => {
+                    const node = getLooseNode(corner.nodeId);
+                    return node ? { x: node.x, y: node.y, nodeId: node.id } : corner;
+                });
+                const beforeCorners = originalCorners.filter((corner) => projectPointOnPath(path, corner).length < startLength - 1);
+                const afterCorners = originalCorners.filter((corner) => projectPointOnPath(path, corner).length > endLength + 1);
+                const firstLength = wire.lengthMeters * (startLength / total);
+                const lastLength = wire.lengthMeters * ((total - endLength) / total);
+
+                const original = { ...wire, from: { ...wire.from }, to: { ...wire.to } };
+                deleteWire(wire.id);
+                if (firstLength > 0.000001 || beforeCorners.length) {
+                    addWire(original.from, ref(nodeA, 0), original.rho, firstLength, beforeCorners, original.showLabel !== false);
+                }
+                addWire(ref(nodeA, 0), ref(comp, 0), original.rho, 0, [], false);
+                addWire(ref(comp, 1), ref(nodeB, 0), original.rho, 0, [], false);
+                if (lastLength > 0.000001 || afterCorners.length) {
+                    addWire(ref(nodeB, 0), original.to, original.rho, lastLength, afterCorners, original.showLabel !== false);
+                }
+                setStatus("ok", `${comp.name} snapped onto wire`);
+                return true;
+            }
+
+            function snapComponentToLooseConnectors(comp) {
+                if (!comp || meta[comp.type].terms.length !== 2) return false;
+                const nodes = looseNodes.filter((node) => !nodeIsWireCorner(node.id) && endpointWireCount(node.id) > 0);
+                if (nodes.length < 2) return false;
+                let best = null;
+                for (let i = 0; i < nodes.length; i++) {
+                    for (let j = i + 1; j < nodes.length; j++) {
+                        const a = nodes[i];
+                        const b = nodes[j];
+                        const dx = b.x - a.x;
+                        const dy = b.y - a.y;
+                        const span = Math.hypot(dx, dy);
+                        if (span < 36 || span > 260) continue;
+                        const offAxis = Math.min(Math.abs(dx), Math.abs(dy));
+                        if (offAxis > 34) continue;
+                        const center = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+                        const centerDistance = dist(comp.x, comp.y, center.x, center.y);
+                        if (centerDistance > Math.max(64, span * 0.58)) continue;
+                        const horizontal = Math.abs(dx) >= Math.abs(dy);
+                        const rotation = horizontal ? 0 : Math.PI / 2;
+                        const term0Node = horizontal ? (a.x <= b.x ? a : b) : (a.y <= b.y ? a : b);
+                        const term1Node = term0Node === a ? b : a;
+                        const score = centerDistance + offAxis * 0.75 + Math.abs(span - meta[comp.type].w) * 0.18;
+                        if (!best || score < best.score) best = { center, rotation, term0Node, term1Node, score };
+                    }
+                }
+                if (!best) return false;
+                comp.x = snap(best.center.x, 10);
+                comp.y = snap(best.center.y, 10);
+                comp.rotation = best.rotation;
+                replaceLooseNodeWithTerminal(best.term0Node.id, ref(comp, 0));
+                replaceLooseNodeWithTerminal(best.term1Node.id, ref(comp, 1));
+                setStatus("ok", `${comp.name} snapped into open connector nodes`);
+                return true;
+            }
+
+            function endpointWireCount(nodeId) {
+                return wires.filter((wire) => wire.from.compId === nodeId || wire.to.compId === nodeId).length;
+            }
+
+            function replaceLooseNodeWithTerminal(nodeId, terminal) {
+                wires.forEach((wire) => {
+                    if (wire.from.compId === nodeId) wire.from = { ...terminal };
+                    if (wire.to.compId === nodeId) wire.to = { ...terminal };
+                });
+                looseNodes = looseNodes.filter((node) => node.id !== nodeId);
+                multiSelection = multiSelection.filter((item) => !(item.kind === "node" && item.id === nodeId));
+                if (selectedKind === "node" && selected === nodeId) {
+                    selected = null;
+                    selectedKind = null;
+                }
+            }
+
+            function deleteSelection() {
+                const items = multiSelection.length ? multiSelection.slice() : selectedKind && selected ? [{ kind: selectedKind, id: selected }] : [];
+                if (!items.length) return;
+                items.filter((item) => item.kind === "component").forEach((item) => deleteComponent(item.id));
+                items.filter((item) => item.kind === "wire" && wires.some((wire) => wire.id === item.id)).forEach((item) => deleteWire(item.id));
+                items.filter((item) => item.kind === "node" && getLooseNode(item.id)).forEach((item) => deleteLooseNode(item.id));
+                clearSelection();
+                renderInspector();
+            }
+
+            function deleteComponent(id) {
+                const comp = getComponent(id);
+                if (!comp) return;
+                const terminalNodes = meta[comp.type].terms.map((_, term) => null);
+                wires.forEach((wire) => {
+                    if (wire.from.compId === id) {
+                        if (!terminalNodes[wire.from.term]) {
+                            const position = terminalPosition(ref(comp, wire.from.term));
+                            terminalNodes[wire.from.term] = createLooseNode(position || { x: comp.x, y: comp.y });
+                        }
+                        const node = terminalNodes[wire.from.term];
+                        wire.from = ref(node, 0);
+                    }
+                    if (wire.to.compId === id) {
+                        if (!terminalNodes[wire.to.term]) {
+                            const position = terminalPosition(ref(comp, wire.to.term));
+                            terminalNodes[wire.to.term] = createLooseNode(position || { x: comp.x, y: comp.y });
+                        }
+                        const node = terminalNodes[wire.to.term];
+                        wire.to = ref(node, 0);
+                    }
+                });
+                components = components.filter((comp) => comp.id !== id);
+                if (selected === id) {
+                    selected = null;
+                    selectedKind = null;
+                }
+                multiSelection = multiSelection.filter((item) => !(item.kind === "component" && item.id === id));
+            }
+
+            function deleteWire(id) {
+                wires = wires.filter((wire) => wire.id !== id);
+                if (selected === id) {
+                    selected = null;
+                    selectedKind = null;
+                }
+                multiSelection = multiSelection.filter((item) => !(item.kind === "wire" && item.id === id));
+            }
+
+            function solveCircuit(dt) {
+                try {
+                    const nodeSet = new Set();
+                    components.forEach((comp) => meta[comp.type].terms.forEach((_, term) => nodeSet.add(key(comp.id, term))));
+                    looseNodes.forEach((node) => nodeSet.add(key(node.id, 0)));
+                    wires.forEach((wire) => {
+                        wireTerminalRefs(wire).forEach((terminal) => nodeSet.add(key(terminal.compId, terminal.term)));
+                    });
+                    const nodes = Array.from(nodeSet);
+                    const index = new Map(nodes.map((node, i) => [node, i]));
+                    const n = index.size;
+                    if (!n) return { ok: true, warning: "No components" };
+                    const A = Array.from({ length: n }, () => new Array(n).fill(0));
+                    const b = new Array(n).fill(0);
+                    for (let i = 0; i < n; i++) A[i][i] += GMIN;
+
+                    const stampG = (aKey, bKey, g) => {
+                        if (!Number.isFinite(g) || g <= 0) return;
+                        const a = index.get(aKey);
+                        const c = index.get(bKey);
+                        A[a][a] += g;
+                        A[c][c] += g;
+                        A[a][c] -= g;
+                        A[c][a] -= g;
+                    };
+
+                    const stampI = (aKey, bKey, currentAB) => {
+                        if (!Number.isFinite(currentAB) || currentAB === 0) return;
+                        const a = index.get(aKey);
+                        const c = index.get(bKey);
+                        b[a] -= currentAB;
+                        b[c] += currentAB;
+                    };
+
+                    const stampGround = (aKey, g) => {
+                        if (!Number.isFinite(g) || g <= 0) return;
+                        const a = index.get(aKey);
+                        if (a === undefined) return;
+                        A[a][a] += g;
+                    };
+
+                    const stampTransconductance = (rowPosKey, rowNegKey, colPosKey, colNegKey, g) => {
+                        if (!Number.isFinite(g) || g === 0) return;
+                        const rp = index.get(rowPosKey);
+                        const rn = index.get(rowNegKey);
+                        const cp = index.get(colPosKey);
+                        const cn = index.get(colNegKey);
+                        if (rp === undefined || rn === undefined || cp === undefined || cn === undefined) return;
+                        A[rp][cp] += g;
+                        A[rp][cn] -= g;
+                        A[rn][cp] -= g;
+                        A[rn][cn] += g;
+                    };
+
+                    wires.forEach((wire) => {
+                        wire.resistance = Math.max(MIN_R, wire.rho * Math.max(0, wire.lengthMeters));
+                        const refs = wireTerminalRefs(wire);
+                        const lengths = wireSegmentLengths(refs);
+                        const totalDrawn = lengths.reduce((sum, length) => sum + length, 0) || refs.length - 1 || 1;
+                        for (let i = 0; i < refs.length - 1; i++) {
+                            const share = totalDrawn ? lengths[i] / totalDrawn : 1 / (refs.length - 1);
+                            const segmentR = Math.max(MIN_R, wire.resistance * share);
+                            stampG(key(refs[i].compId, refs[i].term), key(refs[i + 1].compId, refs[i + 1].term), 1 / segmentR);
+                        }
+                    });
+
+                    components.forEach((comp) => stampComponent(comp, key(comp.id, 0), key(comp.id, 1), dt, stampG, stampI, stampGround, stampTransconductance));
+
+                    const x = solveLinear(A, b);
+                    if (!x) return { ok: false, message: "Circuit matrix is singular" };
+
+                    wires.forEach((wire) => {
+                        const va = x[index.get(key(wire.from.compId, wire.from.term))] || 0;
+                        const vb = x[index.get(key(wire.to.compId, wire.to.term))] || 0;
+                        wire.voltage = va - vb;
+                        wire.current = wire.voltage / Math.max(MIN_R, wire.resistance);
+                    });
+
+                    components.forEach((comp) => {
+                        if (comp.type === "transformer") {
+                            updateTransformerReadings(comp, x, index, dt);
+                            return;
+                        }
+                        const va = x[index.get(key(comp.id, 0))] || 0;
+                        const vb = x[index.get(key(comp.id, 1))] || 0;
+                        const voltage = va - vb;
+                        const current = componentCurrent(comp, voltage, dt);
+                        comp.readings.voltage = voltage;
+                        comp.readings.current = current;
+                        comp.readings.power = voltage * current;
+                        pushHistory(comp, voltage, current);
+                    });
+
+                    return { ok: true, warning: circuitWarning() };
+                } catch (error) {
+                    return { ok: false, message: error && error.message ? error.message : "Solver error" };
+                }
+            }
+
+            function stampComponent(comp, a, b, dt, stampG, stampI, stampGround, stampTransconductance) {
+                const v = comp.values;
+                if (comp.type === "ground") stampGround(a, 1 / Math.max(MIN_R, v.referenceResistance));
+                else if (comp.type === "transformer") stampTransformer(comp, a, b, key(comp.id, 2), key(comp.id, 3), dt, stampI, stampTransconductance);
+                else if (comp.type === "resistor") stampG(a, b, 1 / Math.max(MIN_R, v.resistance));
+                else if (comp.type === "battery") stampSource(a, b, v.voltage, v.internalResistance, stampG, stampI);
+                else if (comp.type === "acGenerator") {
+                    const source = Math.SQRT2 * v.voltageRms * Math.sin(TAU * v.frequency * simTime + degToRad(v.phaseDeg || 0));
+                    comp.state.generatedVoltage = source;
+                    stampSource(a, b, source, v.internalResistance, stampG, stampI);
+                } else if (comp.type === "dcGenerator") {
+                    const source = v.rpm * v.voltsPerRpm * (1 + v.ripple * Math.sin(comp.state.theta * 6));
+                    comp.state.generatedVoltage = source;
+                    comp.state.omega = v.rpm * TAU / 60;
+                    stampSource(a, b, source, v.internalResistance, stampG, stampI);
+                } else if (comp.type === "capacitor") {
+                    const g = Math.max(1e-12, v.capacitance) / Math.max(dt, 1e-6);
+                    stampG(a, b, g);
+                    stampI(a, b, -g * (comp.state.capVoltage || 0));
+                    stampG(a, b, 1 / Math.max(1, v.leakageResistance));
+                } else if (comp.type === "inductor") stampSeriesRL(comp, a, b, v.resistance || 0, v.inductance, 0, dt, stampG, stampI);
+                else if (comp.type === "dcMotor") stampSeriesRL(comp, a, b, v.resistance, v.inductance, v.backEmfConstant * (comp.state.omega || 0), dt, stampG, stampI);
+                else if (comp.type === "acMotor") stampSeriesRL(comp, a, b, v.resistance, v.inductance, 0, dt, stampG, stampI);
+                else if (comp.type === "voltmeter") stampG(a, b, 1 / Math.max(1000, v.resistance));
+                else if (comp.type === "ammeter") stampG(a, b, 1 / Math.max(MIN_R, v.burdenResistance));
+            }
+
+            function stampTransformer(comp, leftA, leftB, rightA, rightB, dt, stampI, stampTransconductance) {
+                const model = transformerModel(comp, dt);
+                stampTransconductance(leftA, leftB, leftA, leftB, model.y11);
+                stampTransconductance(leftA, leftB, rightA, rightB, model.y12);
+                stampTransconductance(rightA, rightB, leftA, leftB, model.y21);
+                stampTransconductance(rightA, rightB, rightA, rightB, model.y22);
+                stampI(leftA, leftB, model.ihLeft);
+                stampI(rightA, rightB, model.ihRight);
+            }
+
+            function transformerModel(comp, dt) {
+                const v = comp.values;
+                const primaryL = Math.max(1e-9, Number(v.primaryInductance) || 1);
+                const ratio = Math.max(0.01, Math.abs(Number(v.turnsRatio) || 1));
+                const secondaryL = primaryL * ratio * ratio;
+                const primaryR = Math.max(MIN_R, Number(v.windingResistance) || 0);
+                const secondaryR = Math.max(MIN_R, primaryR * ratio * ratio);
+                const leftIsPrimary = transformerPrimaryOnLeft(comp);
+                const leftL = leftIsPrimary ? primaryL : secondaryL;
+                const rightL = leftIsPrimary ? secondaryL : primaryL;
+                const leftR = leftIsPrimary ? primaryR : secondaryR;
+                const rightR = leftIsPrimary ? secondaryR : primaryR;
+                const coupling = clamp(Number(v.coupling) || 0, 0, 0.999);
+                const mutual = coupling * Math.sqrt(leftL * rightL);
+                const step = Math.max(dt, 1e-6);
+                const z11 = leftR + leftL / step;
+                const z22 = rightR + rightL / step;
+                const z12 = mutual / step;
+                const det = Math.max(1e-18, z11 * z22 - z12 * z12);
+                const y11 = z22 / det;
+                const y22 = z11 / det;
+                const y12 = -z12 / det;
+                const y21 = y12;
+                const prevLeft = comp.state.transformerLeftCurrent || 0;
+                const prevRight = comp.state.transformerRightCurrent || 0;
+                const hLeft = leftL / step * prevLeft + mutual / step * prevRight;
+                const hRight = mutual / step * prevLeft + rightL / step * prevRight;
+                return {
+                    y11,
+                    y12,
+                    y21,
+                    y22,
+                    ihLeft: y11 * hLeft + y12 * hRight,
+                    ihRight: y21 * hLeft + y22 * hRight,
+                    ratio,
+                    leftIsPrimary
+                };
+            }
+
+            function updateTransformerReadings(comp, x, index, dt) {
+                const leftVoltage = (x[index.get(key(comp.id, 0))] || 0) - (x[index.get(key(comp.id, 1))] || 0);
+                const rightVoltage = (x[index.get(key(comp.id, 2))] || 0) - (x[index.get(key(comp.id, 3))] || 0);
+                const model = transformerModel(comp, dt);
+                const leftCurrent = model.y11 * leftVoltage + model.y12 * rightVoltage + model.ihLeft;
+                const rightCurrent = model.y21 * leftVoltage + model.y22 * rightVoltage + model.ihRight;
+                const primaryVoltage = model.leftIsPrimary ? leftVoltage : rightVoltage;
+                const primaryCurrent = model.leftIsPrimary ? leftCurrent : rightCurrent;
+                const secondaryVoltage = model.leftIsPrimary ? rightVoltage : leftVoltage;
+                const secondaryCurrent = model.leftIsPrimary ? rightCurrent : leftCurrent;
+                comp.readings.leftVoltage = leftVoltage;
+                comp.readings.rightVoltage = rightVoltage;
+                comp.readings.leftCurrent = leftCurrent;
+                comp.readings.rightCurrent = rightCurrent;
+                comp.readings.primaryVoltage = primaryVoltage;
+                comp.readings.primaryCurrent = primaryCurrent;
+                comp.readings.secondaryVoltage = secondaryVoltage;
+                comp.readings.secondaryCurrent = secondaryCurrent;
+                comp.readings.voltage = primaryVoltage;
+                comp.readings.current = primaryCurrent;
+                comp.readings.power = primaryVoltage * primaryCurrent + secondaryVoltage * secondaryCurrent;
+                pushHistory(comp, primaryVoltage, primaryCurrent);
+            }
+
+            function transformerPrimaryOnLeft(comp) {
+                return Number(comp.values.primarySide || 0) === 0;
+            }
+
+            function stampSource(a, b, voltage, resistance, stampG, stampI) {
+                const r = Math.max(MIN_R, resistance || MIN_R);
+                stampG(a, b, 1 / r);
+                stampI(b, a, voltage / r);
+            }
+
+            function stampSeriesRL(comp, a, b, resistance, inductance, backEmf, dt, stampG, stampI) {
+                const lOverDt = Math.max(1e-9, inductance) / Math.max(dt, 1e-6);
+                const denom = Math.max(MIN_R, resistance + lOverDt);
+                const iEq = (lOverDt * (comp.state.inductorCurrent || 0) - backEmf) / denom;
+                comp.state.seriesDenom = denom;
+                comp.state.seriesBackEmf = backEmf;
+                comp.state.seriesLOverDt = lOverDt;
+                stampG(a, b, 1 / denom);
+                stampI(a, b, iEq);
+            }
+
+            function componentCurrent(comp, voltage, dt) {
+                const v = comp.values;
+                if (comp.type === "resistor") return voltage / Math.max(MIN_R, v.resistance);
+                if (comp.type === "battery") return (voltage - v.voltage) / Math.max(MIN_R, v.internalResistance || MIN_R);
+                if (comp.type === "acGenerator" || comp.type === "dcGenerator") return (voltage - (comp.state.generatedVoltage || 0)) / Math.max(MIN_R, v.internalResistance || MIN_R);
+                if (comp.type === "capacitor") return Math.max(1e-12, v.capacitance) / Math.max(dt, 1e-6) * (voltage - (comp.state.capVoltage || 0)) + voltage / Math.max(1, v.leakageResistance);
+                if (comp.type === "inductor" || comp.type === "dcMotor" || comp.type === "acMotor") return (voltage + (comp.state.seriesLOverDt || 0) * (comp.state.inductorCurrent || 0) - (comp.state.seriesBackEmf || 0)) / Math.max(MIN_R, comp.state.seriesDenom || 1);
+                if (comp.type === "voltmeter") return voltage / Math.max(1000, v.resistance);
+                if (comp.type === "ammeter") return voltage / Math.max(MIN_R, v.burdenResistance);
+                if (comp.type === "ground") return voltage / Math.max(MIN_R, v.referenceResistance);
+                return 0;
+            }
+
+            function updateDynamicStates(dt) {
+                components.forEach((comp) => {
+                    const i = comp.readings.current || 0;
+                    if (comp.type === "capacitor") comp.state.capVoltage = comp.readings.voltage || 0;
+                    if (comp.type === "inductor" || comp.type === "dcMotor" || comp.type === "acMotor") comp.state.inductorCurrent = i;
+                    if (comp.type === "transformer") {
+                        comp.state.transformerLeftCurrent = comp.readings.leftCurrent || 0;
+                        comp.state.transformerRightCurrent = comp.readings.rightCurrent || 0;
+                    } else if (comp.type === "dcMotor") {
+                        const torque = comp.values.torqueConstant * i;
+                        const drag = comp.values.damping * comp.state.omega;
+                        const alpha = (torque - comp.values.loadTorque - drag) / Math.max(0.0001, comp.values.inertia);
+                        comp.state.omega = clamp(comp.state.omega + alpha * dt, -9000, 9000);
+                        comp.state.theta += comp.state.omega * dt;
+                        comp.state.torque = torque;
+                    } else if (comp.type === "acMotor") {
+                        const poles = Math.max(2, Math.round(comp.values.poles / 2) * 2);
+                        const syncOmega = TAU * Math.max(0.1, comp.values.frequency) * 2 / poles;
+                        const power = Math.max(0, Math.abs(comp.readings.avgPower || comp.readings.power));
+                        const availableTorque = power / Math.max(10, Math.abs(syncOmega));
+                        const load = Math.max(0, comp.values.loadTorque);
+                        const slip = clamp(0.018 + load / Math.max(availableTorque + load, 0.001) * 0.16, 0.018, 0.85);
+                        const voltageFactor = clamp((comp.readings.rmsVoltage || Math.abs(comp.readings.voltage)) / 120, 0, 1.6);
+                        const target = syncOmega * (1 - slip) * voltageFactor;
+                        comp.state.omega += (target - comp.state.omega) * (1 - Math.exp(-dt / Math.max(0.02, comp.values.inertia)));
+                        comp.state.theta += comp.state.omega * dt;
+                        comp.state.slip = slip;
+                        comp.state.torque = availableTorque;
+                    } else if (comp.type === "acGenerator") {
+                        comp.state.omega = TAU * Math.max(0, comp.values.frequency);
+                        comp.state.theta += comp.state.omega * dt;
+                    } else if (comp.type === "dcGenerator") {
+                        comp.state.theta += comp.values.rpm * TAU / 60 * dt;
+                    }
+                });
+            }
+
+            function pushHistory(comp, voltage, current) {
+                comp.history.push({ t: simTime, v: voltage, i: current, p: voltage * current });
+                while (comp.history.length > MAX_HISTORY) comp.history.shift();
+                const recent = comp.history.filter((sample) => simTime - sample.t <= METER_AVERAGE_WINDOW);
+                const bucket = recent.length ? recent : comp.history;
+                let sv2 = 0;
+                let si2 = 0;
+                let sv = 0;
+                let si = 0;
+                let sp = 0;
+                bucket.forEach((sample) => {
+                    sv2 += sample.v * sample.v;
+                    si2 += sample.i * sample.i;
+                    sv += sample.v;
+                    si += sample.i;
+                    sp += sample.p;
+                });
+                const n = Math.max(1, bucket.length);
+                comp.readings.rmsVoltage = Math.sqrt(sv2 / n);
+                comp.readings.rmsCurrent = Math.sqrt(si2 / n);
+                comp.readings.avgVoltage = sv / n;
+                comp.readings.avgCurrent = si / n;
+                comp.readings.avgPower = sp / n;
+            }
+
+            function circuitWarning() {
+                if (!components.length) return "No components";
+                const connected = new Set();
+                wires.forEach((wire) => {
+                    connected.add(wire.from.compId);
+                    connected.add(wire.to.compId);
+                });
+                const loose = components.filter((comp) => !connected.has(comp.id));
+                return loose.length ? `${loose.length} unconnected component${loose.length === 1 ? "" : "s"}` : "";
+            }
+
+            function solveLinear(A, b) {
+                const n = b.length;
+                const M = A.map((row, i) => row.concat(b[i]));
+                for (let col = 0; col < n; col++) {
+                    let pivot = col;
+                    let max = Math.abs(M[col][col]);
+                    for (let row = col + 1; row < n; row++) {
+                        const value = Math.abs(M[row][col]);
+                        if (value > max) {
+                            max = value;
+                            pivot = row;
+                        }
+                    }
+                    if (max < 1e-18) return null;
+                    if (pivot !== col) [M[pivot], M[col]] = [M[col], M[pivot]];
+                    const div = M[col][col];
+                    for (let j = col; j <= n; j++) M[col][j] /= div;
+                    for (let row = 0; row < n; row++) {
+                        if (row === col) continue;
+                        const factor = M[row][col];
+                        if (!factor) continue;
+                        for (let j = col; j <= n; j++) M[row][j] -= factor * M[col][j];
+                    }
+                }
+                return M.map((row) => row[n]);
+            }
+
+            function renderInspector() {
+                if (multiSelection.length) {
+                    selectedName.textContent = `${multiSelection.length} items`;
+                    propertiesPanel.innerHTML = "";
+                    renderInspectorStatsOnly();
+                    return;
+                }
+                const item = selectedItem();
+                if (!item) {
+                    selectedName.textContent = "None";
+                    statsPanel.innerHTML = "";
+                    propertiesPanel.innerHTML = "";
+                    return;
+                }
+                propertiesPanel.innerHTML = "";
+                if (selectedKind === "wire") {
+                    selectedName.textContent = "Wire";
+                    addInput(propertiesPanel, "rho", "Linear resistance, ohm/m", item.rho, 0, 1000000, 0.0005, (value) => item.rho = Math.max(0, value));
+                    addInput(propertiesPanel, "lengthMeters", "Length, m", item.lengthMeters, 0, 1000000, 0.1, (value) => item.lengthMeters = Math.max(0, value));
+                    addCheckbox(propertiesPanel, "wireShowLabel", "Show this wire label", item.showLabel !== false, (checked) => item.showLabel = checked);
+                } else if (selectedKind === "node") {
+                    selectedName.textContent = item.corner ? "Corner node" : "Wire node";
+                    addInput(propertiesPanel, "nodeX", "X position", item.x, -100000, 100000, 1, (value) => item.x = value);
+                    addInput(propertiesPanel, "nodeY", "Y position", item.y, -100000, 100000, 1, (value) => item.y = value);
+                } else {
+                    selectedName.textContent = item.name;
+                    addOrientationControls(propertiesPanel, item);
+                    if (item.type === "transformer") addTransformerPrimaryControls(propertiesPanel, item);
+                    (props[item.type] || []).forEach(([keyName, label, min, max, step]) => {
+                        addInput(propertiesPanel, keyName, label, item.values[keyName], min, max, step, (value) => {
+                            item.values[keyName] = value;
+                            if (keyName === "inductance") item.state.inductorCurrent = 0;
+                            if (keyName === "capacitance") item.state.capVoltage = item.readings.voltage || 0;
+                        });
+                    });
+                }
+                renderInspectorStatsOnly();
+            }
+
+            function addOrientationControls(parent, comp) {
+                const row = document.createElement("div");
+                row.className = "orientation-row";
+                const horizontal = document.createElement("button");
+                horizontal.type = "button";
+                horizontal.textContent = "Horizontal";
+                horizontal.classList.toggle("active", Math.abs(normalizeRotation(comp.rotation || 0)) < 0.01);
+                horizontal.addEventListener("click", () => {
+                    comp.rotation = 0;
+                    renderInspector();
+                    setStatus("ok", `${comp.name} set horizontal`);
+                });
+                const vertical = document.createElement("button");
+                vertical.type = "button";
+                vertical.textContent = "Vertical";
+                vertical.classList.toggle("active", Math.abs(normalizeRotation(comp.rotation || 0) - Math.PI / 2) < 0.01);
+                vertical.addEventListener("click", () => {
+                    comp.rotation = Math.PI / 2;
+                    renderInspector();
+                    setStatus("ok", `${comp.name} set vertical`);
+                });
+                row.append(horizontal, vertical);
+                parent.append(row);
+            }
+
+            function addTransformerPrimaryControls(parent, comp) {
+                const row = document.createElement("div");
+                row.className = "orientation-row";
+                const left = document.createElement("button");
+                left.type = "button";
+                left.textContent = "Left primary";
+                left.classList.toggle("active", transformerPrimaryOnLeft(comp));
+                left.addEventListener("click", () => {
+                    comp.values.primarySide = 0;
+                    resetTransformerState(comp);
+                    renderInspector();
+                    setStatus("ok", "Transformer primary set left");
+                });
+                const right = document.createElement("button");
+                right.type = "button";
+                right.textContent = "Right primary";
+                right.classList.toggle("active", !transformerPrimaryOnLeft(comp));
+                right.addEventListener("click", () => {
+                    comp.values.primarySide = 1;
+                    resetTransformerState(comp);
+                    renderInspector();
+                    setStatus("ok", "Transformer primary set right");
+                });
+                row.append(left, right);
+                parent.append(row);
+            }
+
+            function renderInspectorStatsOnly() {
+                if (multiSelection.length) {
+                    const counts = selectionCounts();
+                    const pairs = [
+                        ["Components", String(counts.component || 0)],
+                        ["Wires", String(counts.wire || 0)],
+                        ["Nodes", String(counts.node || 0)],
+                        ["Total", String(multiSelection.length)]
+                    ];
+                    statsPanel.innerHTML = pairs.map(([label, value]) => `<div class="stat-card"><span>${esc(label)}</span><strong>${esc(value)}</strong></div>`).join("");
+                    return;
+                }
+                const item = selectedItem();
+                if (!item) return;
+                const pairs = selectedKind === "wire" ? [
+                    ["Current", fmtA(item.current)],
+                    ["Voltage drop", fmtV(item.voltage)],
+                    ["Resistance", fmtOhm(item.resistance)],
+                    ["Length", fmtM(item.lengthMeters)]
+                ] : selectedKind === "node" ? [
+                    ["X", num(item.x, 0)],
+                    ["Y", num(item.y, 0)],
+                    ["Connected wires", String(wires.filter((wire) => wireTerminalRefs(wire).some((terminal) => terminal.compId === item.id)).length)],
+                    ["Type", item.corner ? "Corner" : "Loose"]
+                ] : statsFor(item).slice(0, 6);
+                statsPanel.innerHTML = pairs.map(([label, value]) => `<div class="stat-card"><span>${esc(label)}</span><strong>${esc(value)}</strong></div>`).join("");
+            }
+
+            function addInput(parent, keyName, label, value, min, max, step, onChange) {
+                const row = document.createElement("div");
+                row.className = "field";
+                const labelEl = document.createElement("label");
+                labelEl.textContent = label;
+                labelEl.htmlFor = "prop-" + keyName;
+                const input = document.createElement("input");
+                input.id = "prop-" + keyName;
+                input.type = "number";
+                input.min = String(min);
+                input.max = String(max);
+                input.step = String(step);
+                input.value = clean(value);
+                input.addEventListener("input", () => {
+                    if (input.value === "" || input.value === "-" || input.value === "." || input.value === "-.") return;
+                    const number = Number(input.value);
+                    if (Number.isFinite(number)) onChange(number);
+                });
+                row.append(labelEl, input);
+                parent.append(row);
+            }
+
+            function addCheckbox(parent, keyName, label, value, onChange) {
+                const row = document.createElement("div");
+                row.className = "field";
+                const labelEl = document.createElement("label");
+                labelEl.textContent = label;
+                labelEl.htmlFor = "prop-" + keyName;
+                const input = document.createElement("input");
+                input.id = "prop-" + keyName;
+                input.type = "checkbox";
+                input.checked = Boolean(value);
+                input.addEventListener("change", () => onChange(input.checked));
+                row.append(labelEl, input);
+                parent.append(row);
+            }
+
+            function renderMeterRail() {
+                const meters = components.filter((comp) => comp.type === "voltmeter" || comp.type === "ammeter").slice(0, 4);
+                if (!meters.length) {
+                    meterRail.innerHTML = `<article class="meter-card"><span>Meters</span><strong>None</strong></article>`;
+                    return;
+                }
+                meterRail.innerHTML = meters.map((meter) => {
+                    const isV = meter.type === "voltmeter";
+                    const rms = isV ? fmtV(meter.readings.rmsVoltage) : fmtA(meter.readings.rmsCurrent);
+                    const avg = isV ? fmtV(meter.readings.avgVoltage) : fmtA(meter.readings.avgCurrent);
+                    return `<article class="meter-card"><span>${esc(meter.name)} ${meter.id}</span><strong>RMS ${esc(rms)}</strong><span>AVG ${esc(avg)}</span></article>`;
+                }).join("");
+            }
+
+            function selectedItem() {
+                if (selectedKind === "component") return getComponent(selected);
+                if (selectedKind === "wire") return wires.find((wire) => wire.id === selected) || null;
+                if (selectedKind === "node") return getLooseNode(selected);
+                return null;
+            }
+
+            function statsFor(comp) {
+                const r = comp.readings;
+                if (comp.type === "battery") return [["Set V", fmtV(comp.values.voltage)], ["V", fmtV(r.voltage)], ["I", fmtA(r.current)], ["P", fmtW(r.power)]];
+                if (comp.type === "acGenerator") return [["RMS", fmtV(comp.values.voltageRms)], ["Freq", `${num(comp.values.frequency, 1)} Hz`], ["Inst V", fmtV(r.voltage)], ["I RMS", fmtA(r.rmsCurrent)]];
+                if (comp.type === "dcGenerator") return [["RPM", num(comp.values.rpm, 0)], ["Gen V", fmtV(comp.state.generatedVoltage || 0)], ["I", fmtA(r.current)], ["P", fmtW(r.power)]];
+                if (comp.type === "resistor") return [["R", fmtOhm(comp.values.resistance)], ["V", fmtV(r.voltage)], ["I", fmtA(r.current)], ["P", fmtW(r.power)]];
+                if (comp.type === "inductor") return [["L", `${num(comp.values.inductance, 4)} H`], ["I", fmtA(r.current)], ["V", fmtV(r.voltage)], ["Stored", `${num(0.5 * comp.values.inductance * r.current * r.current, 4)} J`]];
+                if (comp.type === "capacitor") return [["C", fmtF(comp.values.capacitance)], ["V", fmtV(r.voltage)], ["I", fmtA(r.current)], ["Stored", `${num(0.5 * comp.values.capacitance * r.voltage * r.voltage, 4)} J`]];
+                if (comp.type === "transformer") return [["Primary", transformerPrimaryOnLeft(comp) ? "Left" : "Right"], ["Ratio", `${num(comp.values.turnsRatio, 2)}:1`], ["Vp", fmtV(r.primaryVoltage || 0)], ["Ip", fmtA(r.primaryCurrent || 0)], ["Vs", fmtV(r.secondaryVoltage || 0)], ["Is", fmtA(r.secondaryCurrent || 0)]];
+                if (comp.type === "dcMotor") return [["RPM", num(radToRpm(comp.state.omega), 0)], ["Torque", `${num(comp.state.torque, 3)} N m`], ["Back EMF", fmtV(comp.state.seriesBackEmf || 0)], ["I", fmtA(r.current)]];
+                if (comp.type === "acMotor") return [["RPM", num(radToRpm(comp.state.omega), 0)], ["Slip", `${num((comp.state.slip || 0) * 100, 1)}%`], ["I RMS", fmtA(r.rmsCurrent)], ["Power", fmtW(r.avgPower || r.power)]];
+                if (comp.type === "voltmeter") return [["RMS", fmtV(r.rmsVoltage)], ["AVG", fmtV(r.avgVoltage)], ["Input R", fmtOhm(comp.values.resistance)], ["Probe I", fmtA(r.current)]];
+                if (comp.type === "ammeter") return [["RMS", fmtA(r.rmsCurrent)], ["AVG", fmtA(r.avgCurrent)], ["Burden", fmtOhm(comp.values.burdenResistance)], ["Drop", fmtV(r.voltage)]];
+                if (comp.type === "ground") return [["Node V", fmtV(r.voltage)], ["Sink I", fmtA(r.current)], ["Ref R", fmtOhm(comp.values.referenceResistance)], ["Role", "0 V"]];
+                return [["V", fmtV(r.voltage)], ["I", fmtA(r.current)], ["P", fmtW(r.power)]];
+            }
+
+            function draw() {
+                const dpr = Math.min(window.devicePixelRatio || 1, 2);
+                const w = canvas.width / dpr;
+                const h = canvas.height / dpr;
+                ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+                ctx.clearRect(0, 0, w, h);
+                ctx.fillStyle = BACKGROUND;
+                ctx.fillRect(0, 0, w, h);
+                ctx.save();
+                ctx.translate(camera.x, camera.y);
+                ctx.scale(camera.scale, camera.scale);
+                wires.forEach(drawWire);
+                drawWirePreview();
+                drawLooseNodes();
+                components.forEach(drawComponent);
+                if (hoveredWire && activeTool !== "delete") drawPolyline(getWirePath(hoveredWire), "rgba(255,255,255,0.62)", 2, null, [4, 8]);
+                drawMarquee();
+                ctx.restore();
+            }
+
+            function drawGrid(w, h) {
+                // Intentionally blank: the workspace background is a solid #171717.
+            }
+
+            function visibleWorldRect(w = canvas.clientWidth, h = canvas.clientHeight) {
+                const a = screenToWorld({ x: 0, y: 0 });
+                const b = screenToWorld({ x: w, y: h });
+                return {
+                    left: Math.min(a.x, b.x),
+                    right: Math.max(a.x, b.x),
+                    top: Math.min(a.y, b.y),
+                    bottom: Math.max(a.y, b.y)
+                };
+            }
+
+            function drawMarquee() {
+                if (!marquee || !marquee.active) return;
+                const rect = normalizedMarqueeRect(marquee);
+                ctx.save();
+                ctx.fillStyle = "rgba(255,255,0,0.08)";
+                ctx.strokeStyle = "rgba(255,255,255,0.82)";
+                ctx.lineWidth = 1.5 / camera.scale;
+                ctx.setLineDash([7 / camera.scale, 5 / camera.scale]);
+                roundedRect(rect.left, rect.top, rect.width, rect.height, 4 / camera.scale);
+                ctx.fill();
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            function drawWire(wire) {
+                const path = getWirePath(wire);
+                const color = wireTouchesMeter(wire) ? RED : YELLOW;
+                if (isSelectedObject("wire", wire.id)) drawPolyline(path, "rgba(255,255,255,0.82)", color === RED ? 7 : 8, null);
+                drawPolyline(path, color, color === RED ? 3.5 : 4.5, "rgba(0,0,0,0.55)");
+                drawCurrentDots(path, wire.current, color);
+                drawCornerNodes(wire, color);
+                if (wire.showLabel !== false) drawWireLabel(wire, path, color);
+            }
+
+            function drawWirePreview() {
+                if (!wireStart) return;
+                const a = terminalPosition(wireStart);
+                if (!a) return;
+                const b = hoveredTerminal ? terminalPosition(hoveredTerminal) : snapWireCorner(lastWireDraftPoint(), pointer);
+                const path = hoveredTerminal
+                    ? buildTerminalWirePath(wireStart, hoveredTerminal, wireCorners)
+                    : buildOpenWirePath(wireStart, b, wireCorners);
+                drawPolyline(path, "rgba(255,255,0,0.72)", 3, "rgba(0,0,0,0.5)", [8, 8]);
+                drawDraftCornerNodes(path);
+            }
+
+            function drawPolyline(path, color, width, shadow, dash) {
+                if (path.length < 2) return;
+                ctx.save();
+                ctx.lineCap = "round";
+                ctx.lineJoin = "round";
+                if (shadow) {
+                    ctx.strokeStyle = shadow;
+                    ctx.lineWidth = width + 5;
+                    ctx.beginPath();
+                    path.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y));
+                    ctx.stroke();
+                }
+                ctx.strokeStyle = color;
+                ctx.lineWidth = width;
+                if (dash) ctx.setLineDash(dash);
+                ctx.shadowColor = color;
+                ctx.shadowBlur = color === YELLOW ? 8 : 5;
+                ctx.beginPath();
+                path.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y));
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            function drawCurrentDots(path, current, color) {
+                if (path.length < 2) return;
+                const mag = Math.min(1, Math.abs(current) / 2.5);
+                if (mag < 0.002) return;
+                const dir = current >= 0 ? 1 : -1;
+                const positions = [0.18, 0.38, 0.58, 0.78];
+                ctx.save();
+                ctx.fillStyle = color;
+                ctx.globalAlpha = 0.42 + mag * 0.44;
+                ctx.shadowColor = color;
+                ctx.shadowBlur = 8;
+                positions.forEach((t) => {
+                    const sample = pointAndAngleAlongPath(path, t);
+                    ctx.save();
+                    ctx.translate(sample.x, sample.y);
+                    ctx.rotate(sample.angle + (dir < 0 ? Math.PI : 0));
+                    ctx.beginPath();
+                    ctx.moveTo(8, 0);
+                    ctx.lineTo(-5, -5);
+                    ctx.lineTo(-3, 0);
+                    ctx.lineTo(-5, 5);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.restore();
+                });
+                ctx.restore();
+            }
+
+            function drawWireLabel(wire, path, color) {
+                if (!path.length) return;
+                const p = pointAlongPath(path, 0.5);
+                const text = `${fmtM(wire.lengthMeters)} | ${fmtOhm(wire.resistance)}`;
+                const width = Math.max(72, measure(text, "10px") + 14);
+                const view = visibleWorldRect();
+                const pad = 8 / camera.scale;
+                const x = clamp(p.x - width / 2, view.left + pad, view.right - width - pad);
+                const y = clamp(p.y - 22, view.top + 118 / camera.scale, view.bottom - 22 / camera.scale);
+                ctx.save();
+                ctx.fillStyle = "rgba(0,0,0,0.94)";
+                ctx.strokeStyle = color === YELLOW ? "rgba(255,255,0,0.42)" : "rgba(255,74,74,0.44)";
+                ctx.lineWidth = 1;
+                roundedRect(x, y, width, 18, 5);
+                ctx.fill();
+                ctx.stroke();
+                ctx.fillStyle = color === YELLOW ? "#ffffc0" : "#ffd0d0";
+                ctx.font = "700 10px Segoe UI, sans-serif";
+                ctx.textAlign = "center";
+                ctx.textBaseline = "middle";
+                ctx.fillText(text, x + width / 2, y + 9);
+                ctx.restore();
+            }
+
+            function drawCornerNodes(wire, color) {
+                if (!wire.corners || !wire.corners.length) return;
+                ctx.save();
+                wire.corners.forEach((corner) => {
+                    const node = getLooseNode(corner.nodeId);
+                    const point = node || corner;
+                    const highlighted = node && isSelectedObject("node", node.id) || isSelectedObject("wire", wire.id);
+                    ctx.fillStyle = BACKGROUND;
+                    ctx.strokeStyle = highlighted ? WHITE : color;
+                    ctx.lineWidth = highlighted ? 3 : 2;
+                    ctx.shadowColor = highlighted ? WHITE : color;
+                    ctx.shadowBlur = highlighted ? 12 : 8;
+                    ctx.beginPath();
+                    ctx.arc(point.x, point.y, highlighted ? 7 : 5, 0, TAU);
+                    ctx.fill();
+                    ctx.stroke();
+                });
+                ctx.restore();
+            }
+
+            function drawDraftCornerNodes(path) {
+                ctx.save();
+                ctx.fillStyle = BACKGROUND;
+                ctx.strokeStyle = YELLOW;
+                ctx.lineWidth = 2;
+                ctx.shadowColor = YELLOW;
+                ctx.shadowBlur = 9;
+                path.slice(1, -1).forEach((corner) => {
+                    ctx.beginPath();
+                    ctx.arc(corner.x, corner.y, 5, 0, TAU);
+                    ctx.fill();
+                    ctx.stroke();
+                });
+                ctx.restore();
+            }
+
+            function drawComponent(comp) {
+                const m = meta[comp.type];
+                const previousTextRotation = componentTextRotation;
+                componentTextRotation = comp.rotation || 0;
+                ctx.save();
+                ctx.translate(comp.x, comp.y);
+                ctx.rotate(comp.rotation || 0);
+                if (isSelectedObject("component", comp.id)) drawSelection(m.w, m.h);
+                if (comp.type === "battery") drawBattery();
+                else if (comp.type === "acGenerator") drawGenerator(comp, true);
+                else if (comp.type === "dcGenerator") drawGenerator(comp, false);
+                else if (comp.type === "resistor") drawResistor();
+                else if (comp.type === "inductor") drawInductor();
+                else if (comp.type === "capacitor") drawCapacitor();
+                else if (comp.type === "transformer") drawTransformer(comp);
+                else if (comp.type === "dcMotor") drawMotor(comp, false);
+                else if (comp.type === "acMotor") drawMotor(comp, true);
+                else if (comp.type === "voltmeter") drawMeter("V");
+                else if (comp.type === "ammeter") drawMeter("A");
+                else if (comp.type === "ground") drawGroundBlock();
+                drawTerminals(comp);
+                ctx.restore();
+                componentTextRotation = previousTextRotation;
+                drawComponentLabel(comp);
+                if (comp.type === "voltmeter" || comp.type === "ammeter") drawMeterDisplay(comp);
+            }
+
+            function drawSelection(w, h) {
+                ctx.save();
+                ctx.strokeStyle = YELLOW;
+                ctx.lineWidth = 2;
+                ctx.shadowColor = YELLOW;
+                ctx.shadowBlur = 14;
+                roundedRect(-w / 2 - 10, -h / 2 - 10, w + 20, h + 20, 8);
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            function drawBattery() {
+                drawBody(132, 70);
+                ctx.strokeStyle = WHITE;
+                ctx.lineWidth = 4;
+                ctx.beginPath();
+                ctx.moveTo(-24, -24);
+                ctx.lineTo(-24, 24);
+                ctx.moveTo(6, -15);
+                ctx.lineTo(6, 15);
+                ctx.stroke();
+                yellowLine([[-54, 0], [-28, 0], [10, 0], [54, 0]]);
+                small("+", -37, -26, YELLOW, 14);
+                small("-", 25, -26, YELLOW, 14);
+                small("DC", 0, 28, WHITE, 10);
+            }
+
+            function drawGenerator(comp, ac) {
+                machineCase(meta[comp.type].w, meta[comp.type].h, ac ? "#62b7ff" : "#ffad42");
+                const theta = comp.state.theta || 0;
+                ctx.save();
+                ctx.rotate(theta);
+                ctx.strokeStyle = YELLOW;
+                ctx.lineWidth = 5;
+                ctx.beginPath();
+                ctx.moveTo(-20, 0);
+                ctx.lineTo(20, 0);
+                ctx.stroke();
+                ctx.fillStyle = ac ? "#62b7ff" : "#ffad42";
+                ctx.beginPath();
+                ctx.arc(-22, 0, 5, 0, TAU);
+                ctx.arc(22, 0, 5, 0, TAU);
+                ctx.fill();
+                ctx.restore();
+                shaft(theta);
+                small(ac ? "AC GEN" : "DC GEN", 0, 35, WHITE, 10);
+                if (!ac) commutator(theta);
+            }
+
+            function drawMotor(comp, ac) {
+                machineCase(meta[comp.type].w, meta[comp.type].h, ac ? "#62b7ff" : "#65e59c");
+                const theta = comp.state.theta || 0;
+                ctx.save();
+                ctx.rotate(theta);
+                ctx.fillStyle = "rgba(255,255,255,0.16)";
+                for (let i = 0; i < 4; i++) {
+                    ctx.rotate(TAU / 4);
+                    roundedRect(0, -5, 32, 10, 5);
+                    ctx.fill();
+                }
+                ctx.strokeStyle = YELLOW;
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                ctx.arc(0, 0, 24, 0, TAU);
+                ctx.stroke();
+                ctx.restore();
+                shaft(theta);
+                small(ac ? "AC MOTOR" : "DC MOTOR", 0, 39, WHITE, 10);
+                if (!ac) commutator(theta);
+            }
+
+            function machineCase(w, h, accent) {
+                drawBody(w, h);
+                const grad = ctx.createRadialGradient(0, 0, 10, 0, 0, w * 0.45);
+                grad.addColorStop(0, "rgba(255,255,255,0.2)");
+                grad.addColorStop(0.55, "rgba(255,255,255,0.04)");
+                grad.addColorStop(1, "rgba(0,0,0,0.25)");
+                ctx.fillStyle = grad;
+                ctx.beginPath();
+                ctx.arc(0, 0, 34, 0, TAU);
+                ctx.fill();
+                ctx.strokeStyle = accent;
+                ctx.lineWidth = 2.5;
+                ctx.shadowColor = accent;
+                ctx.shadowBlur = 10;
+                ctx.beginPath();
+                ctx.arc(0, 0, 35, 0, TAU);
+                ctx.stroke();
+                ctx.shadowBlur = 0;
+            }
+
+            function shaft(theta) {
+                ctx.save();
+                ctx.strokeStyle = "rgba(255,255,255,0.82)";
+                ctx.lineWidth = 5;
+                ctx.beginPath();
+                ctx.moveTo(36, 0);
+                ctx.lineTo(63, 0);
+                ctx.stroke();
+                ctx.translate(67, 0);
+                ctx.rotate(theta * 1.4);
+                ctx.strokeStyle = YELLOW;
+                ctx.lineWidth = 2;
+                for (let i = 0; i < 3; i++) {
+                    ctx.rotate(TAU / 3);
+                    ctx.beginPath();
+                    ctx.moveTo(0, 0);
+                    ctx.quadraticCurveTo(11, -6, 17, 0);
+                    ctx.stroke();
+                }
+                ctx.restore();
+            }
+
+            function commutator(theta) {
+                ctx.save();
+                ctx.translate(-44, 0);
+                ctx.rotate(theta);
+                ctx.strokeStyle = "#ffad42";
+                ctx.lineWidth = 5;
+                ctx.beginPath();
+                ctx.arc(0, 0, 11, 0.22, Math.PI - 0.22);
+                ctx.arc(0, 0, 11, Math.PI + 0.22, TAU - 0.22);
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            function drawResistor() {
+                drawBody(132, 58);
+                ctx.strokeStyle = YELLOW;
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                ctx.moveTo(-58, 0);
+                ctx.lineTo(-38, 0);
+                for (let i = 0; i < 6; i++) {
+                    const x = -38 + i * 12;
+                    ctx.lineTo(x + 6, i % 2 ? -13 : 13);
+                    ctx.lineTo(x + 12, 0);
+                }
+                ctx.lineTo(58, 0);
+                ctx.stroke();
+                small("R", 0, 24, WHITE, 10);
+            }
+
+            function drawInductor() {
+                drawBody(132, 58);
+                ctx.strokeStyle = YELLOW;
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                ctx.moveTo(-58, 0);
+                ctx.lineTo(-42, 0);
+                for (let i = 0; i < 5; i++) ctx.arc(-30 + i * 14, 0, 7, Math.PI, 0, false);
+                ctx.lineTo(58, 0);
+                ctx.stroke();
+                small("L", 0, 24, WHITE, 10);
+            }
+
+            function drawCapacitor() {
+                drawBody(118, 62);
+                yellowLine([[-52, 0], [-13, 0], [13, 0], [52, 0]]);
+                ctx.strokeStyle = WHITE;
+                ctx.lineWidth = 4;
+                ctx.beginPath();
+                ctx.moveTo(-12, -22);
+                ctx.lineTo(-12, 22);
+                ctx.moveTo(12, -22);
+                ctx.lineTo(12, 22);
+                ctx.stroke();
+                small("C", 0, 27, WHITE, 10);
+            }
+
+            function drawTransformer(comp) {
+                drawBody(166, 112);
+                ctx.strokeStyle = "rgba(255,255,255,0.58)";
+                ctx.lineWidth = 4;
+                ctx.beginPath();
+                ctx.moveTo(-8, -36);
+                ctx.lineTo(-8, 36);
+                ctx.moveTo(8, -36);
+                ctx.lineTo(8, 36);
+                ctx.stroke();
+
+                ctx.strokeStyle = YELLOW;
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                ctx.moveTo(-83, -26);
+                ctx.lineTo(-55, -26);
+                ctx.moveTo(-83, 26);
+                ctx.lineTo(-55, 26);
+                ctx.moveTo(55, -26);
+                ctx.lineTo(83, -26);
+                ctx.moveTo(55, 26);
+                ctx.lineTo(83, 26);
+                ctx.stroke();
+
+                ctx.beginPath();
+                for (let i = 0; i < 4; i++) ctx.arc(-36, -18 + i * 12, 8, Math.PI / 2, -Math.PI / 2, true);
+                for (let i = 0; i < 4; i++) ctx.arc(36, -18 + i * 12, 8, Math.PI / 2, -Math.PI / 2, false);
+                ctx.stroke();
+
+                ctx.fillStyle = YELLOW;
+                ctx.shadowColor = YELLOW;
+                ctx.shadowBlur = 8;
+                ctx.beginPath();
+                ctx.arc(-55, -33, 3.6, 0, TAU);
+                ctx.arc(55, -33, 3.6, 0, TAU);
+                ctx.fill();
+                ctx.shadowBlur = 0;
+
+                const leftPrimary = transformerPrimaryOnLeft(comp);
+                small(leftPrimary ? "P" : "S", -54, -45, leftPrimary ? YELLOW : WHITE, 12);
+                small(leftPrimary ? "S" : "P", 54, -45, leftPrimary ? WHITE : YELLOW, 12);
+                small(`${num(comp.values.turnsRatio, 2)}:1`, 0, 44, WHITE, 10);
+            }
+
+            function drawGroundBlock() {
+                drawBody(104, 82);
+                ctx.strokeStyle = YELLOW;
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                ctx.moveTo(-52, 0);
+                ctx.lineTo(-16, 0);
+                ctx.moveTo(-16, -18);
+                ctx.lineTo(-16, 18);
+                ctx.moveTo(-7, -12);
+                ctx.lineTo(-7, 12);
+                ctx.moveTo(2, -6);
+                ctx.lineTo(2, 6);
+                ctx.stroke();
+                ctx.strokeStyle = WHITE;
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.moveTo(18, -18);
+                ctx.lineTo(18, 18);
+                ctx.moveTo(18, 0);
+                ctx.lineTo(44, 0);
+                ctx.stroke();
+                small("G / N", 14, 30, WHITE, 10);
+            }
+
+            function drawMeter(letter) {
+                ctx.save();
+                ctx.fillStyle = "rgba(255,74,74,0.09)";
+                ctx.strokeStyle = RED;
+                ctx.lineWidth = 2.4;
+                ctx.shadowColor = RED;
+                ctx.shadowBlur = 9;
+                ctx.beginPath();
+                ctx.arc(0, 0, 31, 0, TAU);
+                ctx.fill();
+                ctx.stroke();
+                ctx.shadowBlur = 0;
+                uprightText(letter, 0, 1, "700 25px Segoe UI, sans-serif", WHITE);
+                ctx.strokeStyle = RED;
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                ctx.moveTo(-48, 0);
+                ctx.lineTo(-31, 0);
+                ctx.moveTo(31, 0);
+                ctx.lineTo(48, 0);
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            function drawBody(w, h) {
+                ctx.save();
+                ctx.fillStyle = "rgba(255,255,255,0.055)";
+                ctx.strokeStyle = "rgba(255,255,255,0.24)";
+                ctx.lineWidth = 1.4;
+                roundedRect(-w / 2, -h / 2, w, h, 8);
+                ctx.fill();
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            function drawTerminals(comp) {
+                meta[comp.type].terms.forEach((_, term) => {
+                    const p = localTerminal(comp, term);
+                    const label = terminalLabel(comp, term);
+                    const labelY = comp.type === "transformer" ? p.y + (p.y < 0 ? -14 : 14) : p.y - 14;
+                    const hover = hoveredTerminal && hoveredTerminal.compId === comp.id && hoveredTerminal.term === term;
+                    ctx.save();
+                    ctx.fillStyle = hover ? YELLOW : "#202020";
+                    ctx.strokeStyle = hover ? YELLOW : "rgba(255,255,255,0.82)";
+                    ctx.lineWidth = hover ? 2.4 : 1.6;
+                    ctx.shadowColor = hover ? YELLOW : "transparent";
+                    ctx.shadowBlur = hover ? 12 : 0;
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, hover ? 7 : 5, 0, TAU);
+                    ctx.fill();
+                    ctx.stroke();
+                    small(label, p.x, labelY, "rgba(255,255,255,0.72)", 10);
+                    ctx.restore();
+                });
+            }
+
+            function terminalLabel(comp, term) {
+                if (comp.type !== "transformer") return meta[comp.type].terms[term];
+                const leftPrimary = transformerPrimaryOnLeft(comp);
+                if (term < 2) return `${leftPrimary ? "P" : "S"}${term + 1}`;
+                return `${leftPrimary ? "S" : "P"}${term - 1}`;
+            }
+
+            function drawComponentLabel(comp) {
+                const bounds = componentBounds(comp);
+                const lines = [comp.name, ...statsFor(comp).slice(0, 3).map(([label, value]) => `${label}: ${value}`)];
+                const width = Math.max(118, ...lines.map((line) => measure(line, "11px") + 18));
+                const height = 20 + (lines.length - 1) * 15;
+                const view = visibleWorldRect();
+                const pad = 10 / camera.scale;
+                const x = clamp(comp.x - width / 2, view.left + pad, view.right - width - pad);
+                const y = clamp(comp.y - bounds.halfH - height - 12, view.top + 118 / camera.scale, view.bottom - height - pad);
+                ctx.save();
+                ctx.fillStyle = "rgba(0,0,0,0.92)";
+                ctx.strokeStyle = "rgba(255,255,255,0.16)";
+                roundedRect(x, y, width, height, 6);
+                ctx.fill();
+                ctx.stroke();
+                ctx.textAlign = "left";
+                ctx.textBaseline = "top";
+                ctx.fillStyle = YELLOW;
+                ctx.font = "760 11px Segoe UI, sans-serif";
+                ctx.fillText(comp.name, x + 9, y + 6);
+                ctx.fillStyle = "rgba(255,255,255,0.86)";
+                ctx.font = "11px Segoe UI, sans-serif";
+                lines.slice(1).forEach((line, i) => ctx.fillText(line, x + 9, y + 21 + i * 15));
+                ctx.restore();
+            }
+
+            function drawMeterDisplay(comp) {
+                const isV = comp.type === "voltmeter";
+                const rms = isV ? fmtV(comp.readings.rmsVoltage) : fmtA(comp.readings.rmsCurrent);
+                const avg = isV ? fmtV(comp.readings.avgVoltage) : fmtA(comp.readings.avgCurrent);
+                const unit = isV ? "V" : "A";
+                const x = comp.x - 64;
+                const y = comp.y + 54;
+                ctx.save();
+                ctx.fillStyle = "rgba(20,0,0,0.92)";
+                ctx.strokeStyle = RED;
+                ctx.lineWidth = 1.6;
+                roundedRect(x, y, 128, 132, 7);
+                ctx.fill();
+                ctx.stroke();
+                ctx.textAlign = "center";
+                ctx.fillStyle = "#ffd6d6";
+                ctx.font = "700 10px Segoe UI, sans-serif";
+                ctx.fillText(comp.name, x + 64, y + 9);
+                drawMeterSparkline(comp, x + 27, y + 22, 78, 78, isV ? "v" : "i", unit);
+                ctx.fillStyle = "rgba(255,255,255,0.82)";
+                ctx.font = "700 10px Segoe UI, sans-serif";
+                ctx.fillText(`RMS ${rms}`, x + 64, y + 112);
+                ctx.fillStyle = "rgba(255,255,255,0.62)";
+                ctx.font = "10px Segoe UI, sans-serif";
+                ctx.fillText(`AVG ${avg}`, x + 64, y + 124);
+                ctx.restore();
+            }
+
+            function drawMeterSparkline(comp, x, y, w, h, field, unit) {
+                ctx.save();
+                ctx.fillStyle = "rgba(0,0,0,0.7)";
+                ctx.strokeStyle = "rgba(255,74,74,0.26)";
+                ctx.lineWidth = 1;
+                roundedRect(x, y, w, h, 4);
+                ctx.fill();
+                ctx.stroke();
+
+                const left = x + 16;
+                const right = x + w - 7;
+                const top = y + 16;
+                const bottom = y + h - 14;
+                const midY = (top + bottom) / 2;
+
+                ctx.strokeStyle = "rgba(255,255,255,0.18)";
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                ctx.moveTo(left, top);
+                ctx.lineTo(left, bottom);
+                ctx.lineTo(right, bottom);
+                ctx.stroke();
+
+                ctx.strokeStyle = "rgba(255,255,255,0.10)";
+                ctx.beginPath();
+                ctx.moveTo(left, midY);
+                ctx.lineTo(right, midY);
+                ctx.stroke();
+
+                ctx.fillStyle = "rgba(255,255,255,0.58)";
+                ctx.font = "700 8px Segoe UI, sans-serif";
+                ctx.textAlign = "center";
+                ctx.textBaseline = "middle";
+                ctx.fillText(unit, left, y + 8);
+                ctx.fillText("+", left - 8, top + 7);
+                ctx.fillText("0", left - 7, midY);
+                ctx.fillText("-", left - 7, bottom - 3);
+                ctx.fillText("t", right - 1, bottom + 8);
+
+                const samples = comp.history.slice(-90);
+                if (samples.length < 2) {
+                    ctx.restore();
+                    return;
+                }
+                const values = samples.map((sample) => sample[field] || 0);
+                const maxAbs = Math.max(0.000001, ...values.map((value) => Math.abs(value)));
+                ctx.strokeStyle = field === "v" ? "#ffffff" : YELLOW;
+                ctx.lineWidth = 1.8;
+                ctx.shadowColor = ctx.strokeStyle;
+                ctx.shadowBlur = 5;
+                ctx.beginPath();
+                values.forEach((value, index) => {
+                    const px = left + (index / Math.max(1, values.length - 1)) * (right - left);
+                    const py = midY - value / maxAbs * (bottom - top) * 0.46;
+                    if (index) ctx.lineTo(px, py);
+                    else ctx.moveTo(px, py);
+                });
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            function yellowLine(points) {
+                ctx.strokeStyle = YELLOW;
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                points.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
+                ctx.stroke();
+            }
+
+            function small(text, x, y, color, size) {
+                uprightText(text, x, y, `760 ${size}px Segoe UI, sans-serif`, color);
+            }
+
+            function uprightText(text, x, y, font, color) {
+                ctx.save();
+                ctx.translate(x, y);
+                if (componentTextRotation) ctx.rotate(-componentTextRotation);
+                ctx.fillStyle = color;
+                ctx.font = font;
+                ctx.textAlign = "center";
+                ctx.textBaseline = "middle";
+                ctx.fillText(text, 0, 0);
+                ctx.restore();
+            }
+
+            function roundedRect(x, y, w, h, r) {
+                const radius = Math.min(r, w / 2, h / 2);
+                ctx.beginPath();
+                ctx.moveTo(x + radius, y);
+                ctx.arcTo(x + w, y, x + w, y + h, radius);
+                ctx.arcTo(x + w, y + h, x, y + h, radius);
+                ctx.arcTo(x, y + h, x, y, radius);
+                ctx.arcTo(x, y, x + w, y, radius);
+                ctx.closePath();
+            }
+
+            function localTerminal(comp, term) {
+                if (comp.type === "transformer") {
+                    const w = meta[comp.type].w;
+                    const y = term === 0 || term === 2 ? -26 : 26;
+                    return { x: term < 2 ? -w / 2 : w / 2, y };
+                }
+                const w = meta[comp.type].w;
+                return term === 0 ? { x: -w / 2, y: 0 } : { x: w / 2, y: 0 };
+            }
+
+            function terminalPosition(reference) {
+                const comp = getComponent(reference.compId);
+                if (!comp) {
+                    const node = getLooseNode(reference.compId);
+                    return node ? { x: node.x, y: node.y } : null;
+                }
+                const local = localTerminal(comp, reference.term);
+                const rotated = rotatePoint(local, comp.rotation || 0);
+                return { x: comp.x + rotated.x, y: comp.y + rotated.y };
+            }
+
+            function terminalDirection(reference) {
+                const comp = getComponent(reference.compId);
+                if (!comp) return { x: 0, y: 0 };
+                if (comp.type === "transformer") {
+                    return rotatePoint(reference.term < 2 ? { x: -1, y: 0 } : { x: 1, y: 0 }, comp.rotation || 0);
+                }
+                const local = reference.term === 0 ? { x: -1, y: 0 } : { x: 1, y: 0 };
+                return rotatePoint(local, comp.rotation || 0);
+            }
+
+            function terminalStubPosition(reference) {
+                const terminal = terminalPosition(reference);
+                if (!terminal) return null;
+                if (!getComponent(reference.compId)) return terminal;
+                const direction = terminalDirection(reference);
+                return { x: terminal.x + direction.x * WIRE_STUB, y: terminal.y + direction.y * WIRE_STUB };
+            }
+
+            function findTerminal(x, y) {
+                let best = null;
+                let bestD = 18;
+                components.forEach((comp) => {
+                    meta[comp.type].terms.forEach((_, term) => {
+                        const p = terminalPosition(ref(comp, term));
+                        const d = dist(x, y, p.x, p.y);
+                        if (d < bestD) {
+                            bestD = d;
+                            best = ref(comp, term);
+                        }
+                    });
+                });
+                looseNodes.forEach((node) => {
+                    const d = dist(x, y, node.x, node.y);
+                    if (d < bestD) {
+                        bestD = d;
+                        best = ref(node, 0);
+                    }
+                });
+                wires.forEach((wire) => {
+                    (wire.corners || []).forEach((corner) => {
+                        const node = getLooseNode(corner.nodeId);
+                        if (!node) return;
+                        const d = dist(x, y, node.x, node.y);
+                        if (d < bestD) {
+                            bestD = d;
+                            best = ref(node, 0);
+                        }
+                    });
+                });
+                return best;
+            }
+
+            function findComponent(x, y) {
+                for (let i = components.length - 1; i >= 0; i--) {
+                    const comp = components[i];
+                    const bounds = componentBounds(comp);
+                    const halfW = bounds.halfW + 8;
+                    const halfH = bounds.halfH + 10;
+                    if (x >= comp.x - halfW && x <= comp.x + halfW && y >= comp.y - halfH && y <= comp.y + halfH) return comp;
+                }
+                return null;
+            }
+
+            function findWire(x, y, excludeCompId = null) {
+                let best = null;
+                let bestD = 12;
+                wires.forEach((wire) => {
+                    if (excludeCompId && wireReferencesComponent(wire, excludeCompId)) return;
+                    const path = getWirePath(wire);
+                    for (let i = 0; i < path.length - 1; i++) {
+                        const d = distanceToSegment({ x, y }, path[i], path[i + 1]);
+                        if (d < bestD) {
+                            bestD = d;
+                            best = wire;
+                        }
+                    }
+                });
+                return best;
+            }
+
+            function drawLooseNodes() {
+                ctx.save();
+                looseNodes.forEach((node) => {
+                    if (node.corner && nodeIsWireCorner(node.id)) return;
+                    const highlighted = isSelectedObject("node", node.id);
+                    ctx.fillStyle = BACKGROUND;
+                    ctx.strokeStyle = highlighted ? WHITE : YELLOW;
+                    ctx.lineWidth = highlighted ? 3 : 2;
+                    ctx.shadowColor = highlighted ? WHITE : YELLOW;
+                    ctx.shadowBlur = highlighted ? 13 : 9;
+                    ctx.beginPath();
+                    ctx.arc(node.x, node.y, highlighted ? 8 : 6, 0, TAU);
+                    ctx.fill();
+                    ctx.stroke();
+                });
+                ctx.restore();
+            }
+
+            function getWirePath(wire) {
+                return buildTerminalWirePath(wire.from, wire.to, wire.corners || []);
+            }
+
+            function buildTerminalWirePath(from, to, corners = []) {
+                const a = terminalPosition(from);
+                const b = terminalPosition(to);
+                const aStub = terminalStubPosition(from);
+                const bStub = terminalStubPosition(to);
+                if (!a || !b || !aStub || !bStub) return [];
+                const cornerPoints = corners.map((corner) => getLooseNode(corner.nodeId) || corner);
+                const middle = buildOrthogonalPath(aStub, bStub, cornerPoints);
+                return dedupePath([a, ...middle, b]);
+            }
+
+            function buildOpenWirePath(from, target, corners = []) {
+                const a = terminalPosition(from);
+                const aStub = terminalStubPosition(from);
+                if (!a || !aStub) return [];
+                return dedupePath([a, ...buildOrthogonalPath(aStub, target, corners)]);
+            }
+
+            function buildOrthogonalPath(a, b, corners = []) {
+                const path = [{ x: a.x, y: a.y }];
+                corners.forEach((corner) => appendOrthogonalTarget(path, corner));
+                appendOrthogonalTarget(path, b);
+                return dedupePath(path);
+            }
+
+            function appendOrthogonalTarget(path, target) {
+                const current = path[path.length - 1];
+                const next = { x: target.x, y: target.y };
+                if (almostAligned(current, next)) {
+                    path.push(next);
+                    return;
+                }
+                const bend = orthogonalBend(current, next);
+                path.push(bend, next);
+            }
+
+            function orthogonalBend(a, b) {
+                const dx = Math.abs(b.x - a.x);
+                const dy = Math.abs(b.y - a.y);
+                return dx >= dy ? { x: b.x, y: a.y } : { x: a.x, y: b.y };
+            }
+
+            function snapWireCorner(from, raw) {
+                const dx = Math.abs(raw.x - from.x);
+                const dy = Math.abs(raw.y - from.y);
+                return dx >= dy ? { x: snap(raw.x, 10), y: from.y } : { x: from.x, y: snap(raw.y, 10) };
+            }
+
+            function lastWireDraftPoint() {
+                if (wireCorners.length) return wireCorners[wireCorners.length - 1];
+                return terminalStubPosition(wireStart) || terminalPosition(wireStart) || pointer;
+            }
+
+            function cleanCorners(corners) {
+                return (corners || [])
+                    .filter((corner) => corner && Number.isFinite(corner.x) && Number.isFinite(corner.y))
+                    .map((corner) => {
+                        const existing = corner.nodeId ? getLooseNode(corner.nodeId) : null;
+                        const node = existing || createLooseNode(corner, true);
+                        node.x = corner.x;
+                        node.y = corner.y;
+                        node.corner = true;
+                        return { x: node.x, y: node.y, nodeId: node.id };
+                    });
+            }
+
+            function dedupePath(path) {
+                const cleaned = [];
+                path.forEach((point) => {
+                    const last = cleaned[cleaned.length - 1];
+                    if (!last || dist(last.x, last.y, point.x, point.y) > 0.5) cleaned.push(point);
+                });
+                return cleaned;
+            }
+
+            function almostAligned(a, b) {
+                return Math.abs(a.x - b.x) < 0.5 || Math.abs(a.y - b.y) < 0.5;
+            }
+
+            function drawnWireLength(wire) {
+                return pathLength(getWirePath(wire));
+            }
+
+            function pathLength(path) {
+                let length = 0;
+                for (let i = 0; i < path.length - 1; i++) length += dist(path[i].x, path[i].y, path[i + 1].x, path[i + 1].y);
+                return length;
+            }
+
+            function pathLengthToPoint(path, point) {
+                let bestLength = 0;
+                let bestD = Infinity;
+                let walked = 0;
+                for (let i = 0; i < path.length - 1; i++) {
+                    const a = path[i];
+                    const b = path[i + 1];
+                    const dx = b.x - a.x;
+                    const dy = b.y - a.y;
+                    const seg = Math.max(1e-9, Math.hypot(dx, dy));
+                    const t = clamp(((point.x - a.x) * dx + (point.y - a.y) * dy) / (seg * seg), 0, 1);
+                    const px = a.x + dx * t;
+                    const py = a.y + dy * t;
+                    const d = dist(point.x, point.y, px, py);
+                    if (d < bestD) {
+                        bestD = d;
+                        bestLength = walked + seg * t;
+                    }
+                    walked += seg;
+                }
+                return bestLength;
+            }
+
+            function projectPointOnPath(path, point) {
+                let best = {
+                    point: path[0] || point,
+                    length: 0,
+                    segmentIndex: 0,
+                    angle: 0,
+                    distance: Infinity
+                };
+                let walked = 0;
+                for (let i = 0; i < path.length - 1; i++) {
+                    const a = path[i];
+                    const b = path[i + 1];
+                    const dx = b.x - a.x;
+                    const dy = b.y - a.y;
+                    const seg = Math.max(1e-9, Math.hypot(dx, dy));
+                    const t = clamp(((point.x - a.x) * dx + (point.y - a.y) * dy) / (seg * seg), 0, 1);
+                    const projected = { x: a.x + dx * t, y: a.y + dy * t };
+                    const distance = dist(point.x, point.y, projected.x, projected.y);
+                    if (distance < best.distance) {
+                        best = {
+                            point: projected,
+                            length: walked + seg * t,
+                            segmentIndex: i,
+                            angle: Math.atan2(dy, dx),
+                            distance
+                        };
+                    }
+                    walked += seg;
+                }
+                return best;
+            }
+
+            function pointAlongPath(path, t) {
+                const total = pathLength(path);
+                return pointAlongPathByLength(path, total * clamp(t, 0, 1));
+            }
+
+            function pointAlongPathByLength(path, length) {
+                let target = clamp(length, 0, pathLength(path));
+                for (let i = 0; i < path.length - 1; i++) {
+                    const a = path[i];
+                    const b = path[i + 1];
+                    const seg = dist(a.x, a.y, b.x, b.y);
+                    if (target <= seg) {
+                        const f = seg ? target / seg : 0;
+                        return { x: lerp(a.x, b.x, f), y: lerp(a.y, b.y, f) };
+                    }
+                    target -= seg;
+                }
+                return path[path.length - 1] || { x: 0, y: 0 };
+            }
+
+            function pathSegmentBetween(path, startLength, endLength) {
+                const total = pathLength(path);
+                const start = clamp(startLength, 0, total);
+                const end = clamp(endLength, start, total);
+                const segment = [pointAlongPathByLength(path, start)];
+                let walked = 0;
+                for (let i = 0; i < path.length - 1; i++) {
+                    const a = path[i];
+                    const b = path[i + 1];
+                    const seg = dist(a.x, a.y, b.x, b.y);
+                    const nextWalked = walked + seg;
+                    if (nextWalked > start && nextWalked < end) {
+                        segment.push({ x: b.x, y: b.y });
+                    }
+                    walked = nextWalked;
+                }
+                segment.push(pointAlongPathByLength(path, end));
+                return dedupePath(segment);
+            }
+
+            function pointAlongPathLegacy(path, t) {
+                const total = pathLength(path);
+                let target = total * clamp(t, 0, 1);
+                for (let i = 0; i < path.length - 1; i++) {
+                    const a = path[i];
+                    const b = path[i + 1];
+                    const seg = dist(a.x, a.y, b.x, b.y);
+                    if (target <= seg) {
+                        const f = seg ? target / seg : 0;
+                        return { x: lerp(a.x, b.x, f), y: lerp(a.y, b.y, f) };
+                    }
+                    target -= seg;
+                }
+                return path[path.length - 1] || { x: 0, y: 0 };
+            }
+
+            function pointAndAngleAlongPath(path, t) {
+                const total = pathLength(path);
+                let target = total * clamp(t, 0, 1);
+                for (let i = 0; i < path.length - 1; i++) {
+                    const a = path[i];
+                    const b = path[i + 1];
+                    const seg = dist(a.x, a.y, b.x, b.y);
+                    if (target <= seg) {
+                        const f = seg ? target / seg : 0;
+                        return {
+                            x: lerp(a.x, b.x, f),
+                            y: lerp(a.y, b.y, f),
+                            angle: Math.atan2(b.y - a.y, b.x - a.x)
+                        };
+                    }
+                    target -= seg;
+                }
+                const last = path[path.length - 1] || { x: 0, y: 0 };
+                const prev = path[path.length - 2] || last;
+                return { x: last.x, y: last.y, angle: Math.atan2(last.y - prev.y, last.x - prev.x) };
+            }
+
+            function wireTouchesMeter(wire) {
+                const a = getComponent(wire.from.compId);
+                const b = getComponent(wire.to.compId);
+                return Boolean(a && (a.type === "voltmeter" || a.type === "ammeter") || b && (b.type === "voltmeter" || b.type === "ammeter"));
+            }
+
+            function wireReferencesComponent(wire, compId) {
+                return wire.from.compId === compId || wire.to.compId === compId;
+            }
+
+            function nodeIsWireCorner(id) {
+                return wires.some((wire) => (wire.corners || []).some((corner) => corner.nodeId === id));
+            }
+
+            function getComponent(id) {
+                return components.find((comp) => comp.id === id) || null;
+            }
+
+            function ref(comp, term) {
+                return { compId: comp.id, term };
+            }
+
+            function key(compId, term) {
+                return `${compId}:${term}`;
+            }
+
+            function sameTerminal(a, b) {
+                return a.compId === b.compId && a.term === b.term;
+            }
+
+            function createLooseNode(point, corner = false) {
+                const existing = looseNodes.find((node) => dist(node.x, node.y, point.x, point.y) < 0.5 && node.corner === corner);
+                if (existing) return existing;
+                const node = { id: "n" + nextId++, x: point.x, y: point.y, corner };
+                looseNodes.push(node);
+                return node;
+            }
+
+            function getLooseNode(id) {
+                return looseNodes.find((node) => node.id === id) || null;
+            }
+
+            function deleteLooseNode(id) {
+                const node = getLooseNode(id);
+                if (!node) return;
+                wires = wires.filter((wire) => wire.from.compId !== id && wire.to.compId !== id);
+                wires.forEach((wire) => {
+                    wire.corners = (wire.corners || []).filter((corner) => corner.nodeId !== id);
+                });
+                looseNodes = looseNodes.filter((item) => item.id !== id);
+                if (selected === id) {
+                    selected = null;
+                    selectedKind = null;
+                }
+                multiSelection = multiSelection.filter((item) => !(item.kind === "node" && item.id === id));
+            }
+
+            function wireTerminalRefs(wire) {
+                const refs = [{ ...wire.from }];
+                (wire.corners || []).forEach((corner) => {
+                    const node = getLooseNode(corner.nodeId);
+                    if (node) refs.push(ref(node, 0));
+                });
+                refs.push({ ...wire.to });
+                return refs;
+            }
+
+            function wireSegmentLengths(refs) {
+                const lengths = [];
+                for (let i = 0; i < refs.length - 1; i++) {
+                    lengths.push(pathLength(buildTerminalWirePath(refs[i], refs[i + 1], [])));
+                }
+                return lengths;
+            }
+
+            function rotatePoint(point, angle) {
+                const c = Math.cos(angle);
+                const s = Math.sin(angle);
+                return { x: point.x * c - point.y * s, y: point.x * s + point.y * c };
+            }
+
+            function componentBounds(comp) {
+                const m = meta[comp.type];
+                const angle = comp.rotation || 0;
+                return {
+                    halfW: Math.abs(Math.cos(angle)) * m.w / 2 + Math.abs(Math.sin(angle)) * m.h / 2,
+                    halfH: Math.abs(Math.sin(angle)) * m.w / 2 + Math.abs(Math.cos(angle)) * m.h / 2
+                };
+            }
+
+            function normalizeRotation(angle) {
+                const normalized = ((angle % Math.PI) + Math.PI) % Math.PI;
+                return normalized > Math.PI * 0.75 ? 0 : normalized;
+            }
+
+            function isComponentTool(tool) {
+                return Object.prototype.hasOwnProperty.call(meta, tool);
+            }
+
+            function isEditingInput(target) {
+                if (!target || !target.tagName) return false;
+                const tag = target.tagName.toLowerCase();
+                return tag === "input" || tag === "textarea" || tag === "select" || target.isContentEditable;
+            }
+
+            function normalizedMarqueeRect(box) {
+                const left = Math.min(box.startX, box.x);
+                const right = Math.max(box.startX, box.x);
+                const top = Math.min(box.startY, box.y);
+                const bottom = Math.max(box.startY, box.y);
+                return { left, top, right, bottom, width: right - left, height: bottom - top };
+            }
+
+            function expandRect(rect, amount) {
+                return {
+                    left: rect.left - amount,
+                    top: rect.top - amount,
+                    right: rect.right + amount,
+                    bottom: rect.bottom + amount,
+                    width: rect.width + amount * 2,
+                    height: rect.height + amount * 2
+                };
+            }
+
+            function pointInRect(point, rect) {
+                return point.x >= rect.left && point.x <= rect.right && point.y >= rect.top && point.y <= rect.bottom;
+            }
+
+            function rectsIntersect(a, b) {
+                return a.left <= b.right && a.right >= b.left && a.top <= b.bottom && a.bottom >= b.top;
+            }
+
+            function segmentIntersectsRect(a, b, rect) {
+                if (pointInRect(a, rect) || pointInRect(b, rect)) return true;
+                const corners = [
+                    { x: rect.left, y: rect.top },
+                    { x: rect.right, y: rect.top },
+                    { x: rect.right, y: rect.bottom },
+                    { x: rect.left, y: rect.bottom }
+                ];
+                return segmentsIntersect(a, b, corners[0], corners[1])
+                    || segmentsIntersect(a, b, corners[1], corners[2])
+                    || segmentsIntersect(a, b, corners[2], corners[3])
+                    || segmentsIntersect(a, b, corners[3], corners[0]);
+            }
+
+            function segmentsIntersect(a, b, c, d) {
+                const ccw = (p, q, r) => (r.y - p.y) * (q.x - p.x) > (q.y - p.y) * (r.x - p.x);
+                return ccw(a, c, d) !== ccw(b, c, d) && ccw(a, b, c) !== ccw(a, b, d);
+            }
+
+            function distanceToSegment(p, a, b) {
+                const dx = b.x - a.x;
+                const dy = b.y - a.y;
+                const len2 = dx * dx + dy * dy;
+                if (!len2) return dist(p.x, p.y, a.x, a.y);
+                const t = clamp(((p.x - a.x) * dx + (p.y - a.y) * dy) / len2, 0, 1);
+                return dist(p.x, p.y, a.x + dx * t, a.y + dy * t);
+            }
+
+            function measure(text, size) {
+                ctx.save();
+                ctx.font = `${size} Segoe UI, sans-serif`;
+                const width = ctx.measureText(text).width;
+                ctx.restore();
+                return width;
+            }
+
+            function fmtV(value) {
+                return eng(value, "V");
+            }
+
+            function fmtA(value) {
+                return eng(value, "A");
+            }
+
+            function fmtW(value) {
+                return eng(value, "W");
+            }
+
+            function fmtOhm(value) {
+                return eng(value, "ohm");
+            }
+
+            function fmtF(value) {
+                return eng(value, "F");
+            }
+
+            function fmtM(value) {
+                return `${num(value, value >= 10 ? 1 : 2)} m`;
+            }
+
+            function eng(value, unit) {
+                if (!Number.isFinite(value)) return `-- ${unit}`;
+                const abs = Math.abs(value);
+                if (abs < displayZeroThreshold()) return `0 ${unit}`;
+                if (abs >= 1e6) return `${whole(value / 1e6)} M${unit}`;
+                if (abs >= 1e3) return `${whole(value / 1e3)} k${unit}`;
+                if (abs >= 1) return `${whole(value)} ${unit}`;
+                if (abs >= 1e-3) return `${whole(value * 1e3)} m${unit}`;
+                return `${whole(value * 1e6)} u${unit}`;
+            }
+
+            function displayZeroThreshold() {
+                const microUnits = Number(displayZeroMicro.value);
+                return Math.max(0, Number.isFinite(microUnits) ? microUnits : 1) * 1e-6;
+            }
+
+            function whole(value) {
+                if (!Number.isFinite(value)) return "--";
+                return Math.round(value).toLocaleString("en-US");
+            }
+
+            function num(value, places = 2) {
+                if (!Number.isFinite(value)) return "--";
+                const rounded = Math.round(value * Math.pow(10, places)) / Math.pow(10, places);
+                return rounded.toLocaleString("en-US", { maximumFractionDigits: places, minimumFractionDigits: places > 0 && Math.abs(rounded) < 10 ? Math.min(places, 2) : 0 });
+            }
+
+            function clean(value) {
+                return Number.isFinite(value) ? String(Math.round(value * 1000000000) / 1000000000) : "0";
+            }
+
+            function esc(value) {
+                return String(value).replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#039;" }[ch]));
+            }
+
+            function radToRpm(value) {
+                return value * 60 / TAU;
+            }
+
+            function degToRad(value) {
+                return value * Math.PI / 180;
+            }
+
+            function dist(x1, y1, x2, y2) {
+                return Math.hypot(x2 - x1, y2 - y1);
+            }
+
+            function clamp(value, min, max) {
+                return Math.max(min, Math.min(max, value));
+            }
+
+            function lerp(a, b, t) {
+                return a + (b - a) * t;
+            }
+
+            function snap(value, spacing) {
+                return Math.round(value / spacing) * spacing;
+            }
+
+            function runSelfTests() {
+                const saved = {
+                    components: structuredClone(components),
+                    wires: structuredClone(wires),
+                    looseNodes: structuredClone(looseNodes),
+                    selected,
+                    selectedKind,
+                    multiSelection: structuredClone(multiSelection),
+                    marquee: marquee ? structuredClone(marquee) : null,
+                    camera: { ...camera },
+                    nextId,
+                    simTime,
+                    solverStatus: { ...solverStatus },
+                    showWireLabels: showWireLabels.checked,
+                    displayZeroMicro: displayZeroMicro.value
+                };
+                const results = [];
+                try {
+                    displayZeroMicro.value = "1";
+                    results.push({ name: "Display formatter rounds whole and zeros below threshold", pass: fmtV(1.4) === "1 V" && fmtA(0.0007) === "700 uA" && fmtV(0.0000004) === "0 V", value: { volts: fmtV(1.4), amps: fmtA(0.0007), tiny: fmtV(0.0000004) } });
+
+                    components = [];
+                    wires = [];
+                    looseNodes = [];
+                    nextId = 1;
+                    simTime = 0;
+                    const b = addComponent("battery", 100, 100, { voltage: 10, internalResistance: 0.0001 });
+                    const r = addComponent("resistor", 300, 100, { resistance: 100 });
+                    addWire(ref(b, 0), ref(r, 0), 0, 0);
+                    addWire(ref(r, 1), ref(b, 1), 0, 0);
+                    solveCircuit(1 / 6000);
+                    results.push({ name: "DC source plus resistor", pass: Math.abs(r.readings.current - 0.1) < 0.002, value: r.readings.current });
+
+                    components = [];
+                    wires = [];
+                    looseNodes = [];
+                    nextId = 1;
+                    simTime = 0;
+                    const rlBattery = addComponent("battery", 100, 100, { voltage: 10, internalResistance: 0.0001 });
+                    const rlResistor = addComponent("resistor", 300, 100, { resistance: 10 });
+                    const rlInductor = addComponent("inductor", 500, 100, { inductance: 0.01, resistance: 0 });
+                    addWire(ref(rlBattery, 0), ref(rlResistor, 0), 0, 0);
+                    addWire(ref(rlResistor, 1), ref(rlInductor, 0), 0, 0);
+                    addWire(ref(rlInductor, 1), ref(rlBattery, 1), 0, 0);
+                    for (let i = 0; i < 600; i++) {
+                        simTime += 1 / 6000;
+                        solveCircuit(1 / 6000);
+                        updateDynamicStates(1 / 6000);
+                    }
+                    results.push({ name: "DC inductor settles to short after transient", pass: Math.abs(rlInductor.readings.current - 1) < 0.02 && Math.abs(rlInductor.readings.voltage) < 0.05, value: { current: rlInductor.readings.current, voltage: rlInductor.readings.voltage } });
+
+                    components = [];
+                    wires = [];
+                    looseNodes = [];
+                    nextId = 1;
+                    simTime = 0;
+                    const gb = addComponent("battery", 100, 100, { voltage: 10, internalResistance: 0.0001 });
+                    const gr = addComponent("resistor", 310, 100, { resistance: 100 });
+                    const gg = addComponent("ground", 210, 225, { referenceResistance: 0.000001 });
+                    addWire(ref(gb, 0), ref(gr, 0), 0, 0);
+                    addWire(ref(gr, 1), ref(gg, 0), 0, 0);
+                    addWire(ref(gb, 1), ref(gg, 0), 0, 0);
+                    solveCircuit(1 / 6000);
+                    results.push({ name: "Ground neutral clamps reference", pass: Math.abs(gg.readings.voltage) < 0.001 && Math.abs(gr.readings.current - 0.1) < 0.002, value: { groundV: gg.readings.voltage, current: gr.readings.current } });
+
+                    components = [];
+                    wires = [];
+                    looseNodes = [];
+                    nextId = 1;
+                    simTime = 1 / 240;
+                    const ac = addComponent("acGenerator", 100, 100, { voltageRms: 10, frequency: 60, internalResistance: 0.0001 });
+                    const rr = addComponent("resistor", 300, 100, { resistance: 10 });
+                    addWire(ref(ac, 0), ref(rr, 0), 0, 0);
+                    addWire(ref(rr, 1), ref(ac, 1), 0, 0);
+                    solveCircuit(1 / 6000);
+                    results.push({ name: "AC peak current", pass: Math.abs(Math.abs(rr.readings.current) - Math.SQRT2) < 0.03, value: rr.readings.current });
+
+                    components = [];
+                    wires = [];
+                    looseNodes = [];
+                    nextId = 1;
+                    simTime = 0;
+                    const txAc = addComponent("acGenerator", 100, 160, { voltageRms: 10, frequency: 60, internalResistance: 0.001 });
+                    const tx = addComponent("transformer", 315, 160, { turnsRatio: 2, primaryInductance: 20, windingResistance: 0.001, coupling: 0.999, primarySide: 0 });
+                    const txLoad = addComponent("resistor", 560, 160, { resistance: 10000 });
+                    addWire(ref(txAc, 0), ref(tx, 0), 0, 0);
+                    addWire(ref(tx, 1), ref(txAc, 1), 0, 0);
+                    addWire(ref(tx, 2), ref(txLoad, 0), 0, 0);
+                    addWire(ref(txLoad, 1), ref(tx, 3), 0, 0);
+                    for (let i = 0; i < 1225; i++) {
+                        simTime += 1 / 6000;
+                        solveCircuit(1 / 6000);
+                        updateDynamicStates(1 / 6000);
+                    }
+                    const txRatio = Math.abs((tx.readings.secondaryVoltage || 0) / Math.max(0.000001, Math.abs(tx.readings.primaryVoltage || 0)));
+                    tx.values.primarySide = 1;
+                    results.push({ name: "Transformer transfers AC and flips primary side marking", pass: Math.abs(txRatio - 2) < 0.25 && !transformerPrimaryOnLeft(tx), value: { ratio: txRatio, primary: transformerPrimaryOnLeft(tx) ? "left" : "right" } });
+
+                    components = [];
+                    wires = [];
+                    looseNodes = [];
+                    nextId = 1;
+                    const dg = addComponent("dcGenerator", 100, 100, { rpm: 1000, voltsPerRpm: 0.02, internalResistance: 1, ripple: 0 });
+                    const load = addComponent("resistor", 300, 100, { resistance: 19 });
+                    addWire(ref(dg, 0), ref(load, 0), 0, 0);
+                    addWire(ref(load, 1), ref(dg, 1), 0, 0);
+                    solveCircuit(1 / 6000);
+                    results.push({ name: "DC generator load", pass: Math.abs(load.readings.current - 1) < 0.02, value: load.readings.current });
+
+                    components = [];
+                    wires = [];
+                    looseNodes = [];
+                    nextId = 1;
+                    const wb = addComponent("battery", 100, 100, { voltage: 10, internalResistance: 0.0001 });
+                    const wr = addComponent("resistor", 300, 100, { resistance: 10 });
+                    addWire(ref(wb, 0), ref(wr, 0), 2, 5);
+                    addWire(ref(wr, 1), ref(wb, 1), 0, 0);
+                    solveCircuit(1 / 6000);
+                    results.push({ name: "Typed wire length resistance", pass: Math.abs(wires[0].resistance - 10) < 0.001, value: wires[0].resistance });
+
+                    components = [];
+                    wires = [];
+                    looseNodes = [];
+                    nextId = 1;
+                    const labelA = addComponent("battery", 100, 100);
+                    const labelB = addComponent("resistor", 280, 100);
+                    const labelC = addComponent("resistor", 460, 100);
+                    showWireLabels.checked = false;
+                    const hiddenLabelWire = addWire(ref(labelA, 0), ref(labelB, 0), 0, 0);
+                    showWireLabels.checked = true;
+                    const visibleLabelWire = addWire(ref(labelB, 1), ref(labelC, 0), 0, 0);
+                    const hiddenStartedHidden = hiddenLabelWire.showLabel === false;
+                    hiddenLabelWire.showLabel = true;
+                    results.push({ name: "Each wire has independent label visibility", pass: hiddenStartedHidden && hiddenLabelWire.showLabel === true && visibleLabelWire.showLabel === true && wires.length === 2, value: wires.map((wire) => wire.showLabel) });
+
+                    components = [];
+                    wires = [];
+                    looseNodes = [];
+                    nextId = 1;
+                    const ocA = addComponent("battery", 120, 120);
+                    const ocB = addComponent("resistor", 360, 280);
+                    const routed = addWire(ref(ocA, 0), ref(ocB, 1), 0, 0, [{ x: 150, y: 210 }, { x: 300, y: 210 }]);
+                    const routedPath = getWirePath(routed);
+                    const orthogonal = routedPath.every((point, index) => index === 0 || almostAligned(routedPath[index - 1], point));
+                    results.push({ name: "Orthogonal corner wire routing", pass: orthogonal, value: routedPath.length });
+
+                    components = [];
+                    wires = [];
+                    looseNodes = [];
+                    nextId = 1;
+                    const top = addComponent("resistor", 220, 120);
+                    const bottom = addComponent("resistor", 220, 340);
+                    const verticalWire = addWire(ref(top, 0), ref(bottom, 0), 0, 0);
+                    const middle = pointAlongPath(getWirePath(verticalWire), 0.5);
+                    const inlineMeter = insertAmmeterOnWire(verticalWire, middle.x, middle.y);
+                    results.push({ name: "Inline ammeter follows wire orientation", pass: Math.abs(normalizeRotation(inlineMeter.rotation) - Math.PI / 2) < 0.01, value: inlineMeter.rotation });
+
+                    components = [];
+                    wires = [];
+                    looseNodes = [];
+                    nextId = 1;
+                    const delA = addComponent("battery", 100, 100);
+                    const delB = addComponent("resistor", 300, 100);
+                    addWire(ref(delA, 0), ref(delB, 0), 0, 0);
+                    deleteComponent(delA.id);
+                    results.push({ name: "Deleting component preserves connected wire", pass: wires.length === 1 && looseNodes.length === 1 && wires[0].from.compId === looseNodes[0].id, value: { wires: wires.length, nodes: looseNodes.length } });
+
+                    components = [];
+                    wires = [];
+                    looseNodes = [];
+                    nextId = 1;
+                    const socketSource = addComponent("battery", 90, 100);
+                    const socketOld = addComponent("resistor", 300, 100);
+                    const socketLoad = addComponent("resistor", 510, 100);
+                    addWire(ref(socketSource, 0), ref(socketOld, 0), 0, 0);
+                    addWire(ref(socketOld, 1), ref(socketLoad, 0), 0, 0);
+                    deleteComponent(socketOld.id);
+                    const socketReplacement = addComponent("resistor", 300, 100);
+                    const socketSnapped = snapComponentToLooseConnectors(socketReplacement);
+                    const socketWireCount = wires.filter((wire) => wireReferencesComponent(wire, socketReplacement.id)).length;
+                    results.push({ name: "Replacement component snaps into preserved connector nodes", pass: socketSnapped && socketWireCount === 2 && looseNodes.length === 0, value: { snapped: socketSnapped, wires: socketWireCount, nodes: looseNodes.length } });
+
+                    components = [];
+                    wires = [];
+                    looseNodes = [];
+                    nextId = 1;
+                    const jcA = addComponent("battery", 100, 100);
+                    const jcB = addComponent("resistor", 340, 220);
+                    const jcC = addComponent("resistor", 340, 20);
+                    const main = addWire(ref(jcA, 0), ref(jcB, 0), 0, 0, [{ x: 210, y: 100 }]);
+                    const junction = getLooseNode(main.corners[0].nodeId);
+                    addWire(ref(junction, 0), ref(jcC, 0), 0, 0);
+                    const junctionConnected = wires.some((wire) => wire.from.compId === junction.id || wire.to.compId === junction.id) && wireTerminalRefs(main).some((terminal) => terminal.compId === junction.id);
+                    results.push({ name: "Corner node accepts wire connection", pass: junctionConnected, value: junction.id });
+
+                    components = [];
+                    wires = [];
+                    looseNodes = [];
+                    nextId = 1;
+                    const baseA = addComponent("battery", 100, 180);
+                    const baseB = addComponent("resistor", 500, 180);
+                    const baseWire = addWire(ref(baseA, 0), ref(baseB, 0), 0.02, 4);
+                    const dropped = addComponent("capacitor", 300, 180);
+                    const snapped = snapComponentOntoWire(dropped, baseWire, 300, 180);
+                    const nodeConnections = wires.filter((wire) => wire.from.compId === dropped.id || wire.to.compId === dropped.id).length;
+                    results.push({ name: "Dragged component snaps onto wire", pass: snapped && looseNodes.length >= 2 && nodeConnections === 2, value: { nodes: looseNodes.length, componentWires: nodeConnections } });
+
+                    components = [];
+                    wires = [];
+                    looseNodes = [];
+                    nextId = 1;
+                    clearSelection();
+                    const selA = addComponent("battery", 100, 100);
+                    const selB = addComponent("resistor", 330, 120);
+                    const selWire = addWire(ref(selA, 0), ref(selB, 0), 0, 0, [{ x: 210, y: 170 }]);
+                    const selNode = getLooseNode(selWire.corners[0].nodeId);
+                    const hits = selectObjectsInRect({ left: 40, top: 40, right: 390, bottom: 205, width: 350, height: 165 });
+                    const foundKinds = new Set(hits.map((item) => item.kind));
+                    deleteSelection();
+                    results.push({ name: "Marquee selects components, wires, and nodes", pass: foundKinds.has("component") && foundKinds.has("wire") && foundKinds.has("node") && components.length === 0 && wires.length === 0 && !getLooseNode(selNode.id), value: Array.from(foundKinds).join(",") });
+
+                    camera = { x: 0, y: 0, scale: 1 };
+                    const focus = { x: 180, y: 140 };
+                    const beforeZoom = screenToWorld(focus);
+                    zoomAt(2, focus);
+                    const afterZoom = screenToWorld(focus);
+                    const zoomStable = Math.abs(beforeZoom.x - afterZoom.x) < 0.001 && Math.abs(beforeZoom.y - afterZoom.y) < 0.001 && Math.abs(camera.scale - 2) < 0.001;
+                    resetView();
+                    results.push({ name: "Zoom preserves cursor focus", pass: zoomStable && camera.scale === 1 && camera.x === 0 && camera.y === 0, value: { beforeZoom, afterZoom, scale: camera.scale } });
+                } finally {
+                    components = saved.components;
+                    wires = saved.wires;
+                    looseNodes = saved.looseNodes;
+                    selected = saved.selected;
+                    selectedKind = saved.selectedKind;
+                    multiSelection = saved.multiSelection;
+                    marquee = saved.marquee;
+                    camera = saved.camera;
+                    nextId = saved.nextId;
+                    simTime = saved.simTime;
+                    showWireLabels.checked = saved.showWireLabels;
+                    displayZeroMicro.value = saved.displayZeroMicro;
+                    updateZoomLabel();
+                    renderInspector();
+                    setStatus(saved.solverStatus.level, saved.solverStatus.message);
+                }
+                return results;
+            }
+
+            window.circuitLab = {
+                runSelfTests,
+                summary: () => ({
+                    components: components.length,
+                    wires: wires.length,
+                    meters: components.filter((comp) => comp.type === "voltmeter" || comp.type === "ammeter").length,
+                    status: solverStatus,
+                    simTime,
+                    speedMultiplier
+                })
+            };
+        })();
+    </script>
+</body>
+
+</html>

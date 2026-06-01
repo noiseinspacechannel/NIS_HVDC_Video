@@ -1,0 +1,1654 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" href="data:,">
+    <title>HVAC vs HVDC Cost Explorer</title>
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        :root {
+            --bg: #171717;
+            --panel: #171717;
+            --panel-strong: #171717;
+            --line: rgba(175, 196, 220, 0.18);
+            --line-strong: rgba(137, 184, 230, 0.42);
+            --text: #edf3fa;
+            --muted: #96a5b6;
+            --dim: #687585;
+            --cyan: #45d4ff;
+            --green: #50e3a4;
+            --yellow: #ffd25e;
+            --orange: #ff9b4a;
+            --red: #ff626d;
+            --radius: 8px;
+            --shadow: none;
+        }
+
+        html,
+        body {
+            width: 100%;
+            min-height: 100%;
+            margin: 0;
+            background: var(--bg);
+            color: var(--text);
+            font-family: "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+            letter-spacing: 0;
+        }
+
+        body {
+            overflow-x: hidden;
+        }
+
+        button,
+        input,
+        select {
+            font: inherit;
+        }
+
+        button {
+            color: inherit;
+            border: 0;
+            cursor: pointer;
+        }
+
+        #app {
+            min-height: 100vh;
+            padding: clamp(12px, 1.7vw, 24px);
+            background: #171717;
+        }
+
+        .topbar {
+            display: grid;
+            grid-template-columns: minmax(280px, 0.76fr) minmax(560px, 1.5fr) minmax(320px, 0.74fr);
+            gap: 14px;
+            align-items: stretch;
+            max-width: 1760px;
+            margin: 0 auto 14px;
+        }
+
+        .title-panel,
+        .control-panel,
+        .summary-panel,
+        .chart-panel,
+        .info-panel,
+        .heat-panel {
+            min-width: 0;
+            border: 1px solid var(--line);
+            border-radius: var(--radius);
+            background: var(--panel);
+            box-shadow: var(--shadow);
+        }
+
+        .title-panel {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            min-height: 166px;
+            padding: 16px 18px;
+        }
+
+        h1,
+        h2,
+        h3 {
+            margin: 0;
+            color: #ffffff;
+            line-height: 1.02;
+            font-weight: 780;
+        }
+
+        h1 {
+            font-size: clamp(22px, 2vw, 34px);
+        }
+
+        h2 {
+            font-size: clamp(18px, 1.42vw, 25px);
+        }
+
+        h3 {
+            font-size: 13px;
+            text-transform: uppercase;
+        }
+
+        .subtitle {
+            margin: 10px 0 0;
+            color: var(--muted);
+            font-size: 13px;
+            line-height: 1.42;
+        }
+
+        .model-badges {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 7px;
+            margin-top: 14px;
+        }
+
+        .badge,
+        .meta-chip {
+            display: inline-flex;
+            align-items: center;
+            min-height: 28px;
+            padding: 5px 9px;
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            border-radius: 6px;
+            color: #ffffff;
+            background: #171717;
+            font-size: 12px;
+            font-weight: 720;
+            white-space: nowrap;
+        }
+
+        .badge.ac {
+            border-color: rgba(69, 212, 255, 0.42);
+            color: #d9f7ff;
+        }
+
+        .badge.dc {
+            border-color: rgba(255, 155, 74, 0.46);
+            color: #ffe8d4;
+        }
+
+        .control-panel {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 12px;
+            min-height: 166px;
+            padding: 14px;
+        }
+
+        .control {
+            min-width: 0;
+        }
+
+        .control-header,
+        .control-label {
+            display: flex;
+            align-items: baseline;
+            justify-content: space-between;
+            gap: 10px;
+            min-height: 22px;
+            color: #eef4fa;
+            font-size: 11px;
+            font-weight: 780;
+            text-transform: uppercase;
+        }
+
+        .control-header output,
+        .control-label .number {
+            color: #ffffff;
+            font-size: 12px;
+            font-weight: 760;
+            text-align: right;
+            text-transform: none;
+            white-space: nowrap;
+        }
+
+        .route-tabs {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 6px;
+            margin-top: 8px;
+        }
+
+        .route-tabs button,
+        .actions button {
+            min-height: 34px;
+            border: 1px solid var(--line);
+            border-radius: 6px;
+            background: #171717;
+            color: var(--muted);
+            font-size: 11px;
+            font-weight: 760;
+            transition: border-color 0.16s, background 0.16s, transform 0.16s;
+        }
+
+        .route-tabs button:hover,
+        .actions button:hover {
+            border-color: var(--line-strong);
+            background: #171717;
+        }
+
+        .route-tabs button:active,
+        .actions button:active {
+            transform: translateY(1px);
+        }
+
+        .route-tabs button.active,
+        .actions button.primary {
+            background: #171717;
+            border-color: rgba(255, 210, 94, 0.95);
+            box-shadow: none;
+            color: var(--yellow);
+        }
+
+        input[type="range"] {
+            width: 100%;
+            margin: 11px 0 6px;
+            accent-color: var(--yellow);
+        }
+
+        .slider-ends {
+            display: flex;
+            justify-content: space-between;
+            gap: 8px;
+            color: var(--dim);
+            font-size: 10px;
+            font-weight: 680;
+            white-space: nowrap;
+        }
+
+        select {
+            width: 100%;
+            min-height: 34px;
+            margin-top: 8px;
+            padding: 6px 8px;
+            border: 1px solid rgba(137, 184, 230, 0.28);
+            border-radius: 6px;
+            outline: none;
+            background: #171717;
+            color: var(--text);
+            font-size: 12px;
+            font-weight: 720;
+        }
+
+        .summary-panel {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 1px;
+            overflow: hidden;
+            min-height: 166px;
+            background: #171717;
+        }
+
+        .metric {
+            min-width: 0;
+            padding: 12px 14px;
+            background: #171717;
+        }
+
+        .metric span {
+            display: block;
+        }
+
+        .metric .label {
+            color: var(--dim);
+            font-size: 10px;
+            text-transform: uppercase;
+            font-weight: 740;
+        }
+
+        .metric .value {
+            margin-top: 5px;
+            color: #f2f7ff;
+            font-size: clamp(15px, 1.05vw, 21px);
+            font-weight: 760;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .metric .hint {
+            margin-top: 5px;
+            color: var(--muted);
+            font-size: 11px;
+            line-height: 1.25;
+        }
+
+        .stage {
+            display: grid;
+            grid-template-columns: minmax(0, 1.45fr) minmax(340px, 0.62fr);
+            gap: 14px;
+            max-width: 1760px;
+            margin: 0 auto 14px;
+        }
+
+        .chart-panel,
+        .info-panel,
+        .heat-panel {
+            overflow: hidden;
+        }
+
+        .panel-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            min-height: 62px;
+            padding: 14px 16px;
+            border-bottom: 1px solid var(--line);
+            background: #171717;
+        }
+
+        .head-meta {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: flex-end;
+            gap: 7px;
+        }
+
+        .canvas-wrap {
+            position: relative;
+            height: min(58vh, 640px);
+            min-height: 460px;
+            padding: 14px;
+            background: #171717;
+        }
+
+        .chart-canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            border-radius: 8px;
+            background: #171717;
+            touch-action: none;
+        }
+
+        .actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            padding: 13px 14px;
+            border-top: 1px solid var(--line);
+            background: var(--panel-strong);
+        }
+
+        .actions button {
+            min-height: 36px;
+            padding: 8px 12px;
+            font-size: 12px;
+        }
+
+        .side {
+            display: grid;
+            gap: 14px;
+        }
+
+        .panel-section {
+            padding: 13px 14px;
+            border-bottom: 1px solid var(--line);
+        }
+
+        .panel-section:last-child {
+            border-bottom: 0;
+        }
+
+        .section-title {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            color: #f4f8ff;
+            font-size: 12px;
+            text-transform: uppercase;
+            font-weight: 800;
+            margin-bottom: 10px;
+        }
+
+        .section-title .tag {
+            color: var(--cyan);
+            font-size: 11px;
+            text-transform: none;
+            font-weight: 750;
+        }
+
+        .formula,
+        .note {
+            color: var(--muted);
+            font-size: 12px;
+            line-height: 1.45;
+        }
+
+        .formula {
+            margin-top: 10px;
+            padding: 10px 11px;
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            border-radius: 6px;
+            background: #171717;
+            color: #dfe8f3;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            color: #dfe8f3;
+            font-size: 12px;
+        }
+
+        th,
+        td {
+            padding: 8px 6px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+            text-align: left;
+            vertical-align: top;
+        }
+
+        tr:last-child th,
+        tr:last-child td {
+            border-bottom: 0;
+        }
+
+        th {
+            width: 40%;
+            color: var(--dim);
+            font-size: 10px;
+            font-weight: 780;
+            text-transform: uppercase;
+        }
+
+        .heatmaps {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 14px;
+            max-width: 1760px;
+            margin: 0 auto;
+        }
+
+        .heat-wrap {
+            height: auto;
+            aspect-ratio: 1 / 1;
+            padding: 10px;
+            background: #171717;
+        }
+
+        .heat-canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            border-radius: 8px;
+            background: #171717;
+            cursor: crosshair;
+        }
+
+        .legend-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 0 12px 12px;
+            color: var(--muted);
+            font-size: 11px;
+            font-weight: 680;
+        }
+
+        .gradient {
+            flex: 1;
+            height: 11px;
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            border-radius: 999px;
+            background: linear-gradient(90deg, #00b7ff 0%, #2ccfff 38%, #e2e8f0 49%, #e2e8f0 51%, #ffb000 62%, #ff4d00 100%);
+        }
+
+        .footer-note {
+            max-width: 1760px;
+            margin: 13px auto 0;
+            color: var(--dim);
+            font-size: 11px;
+            line-height: 1.45;
+        }
+
+        #tooltip {
+            position: fixed;
+            z-index: 30;
+            pointer-events: none;
+            opacity: 0;
+            transform: translate(12px, 12px);
+            min-width: 170px;
+            padding: 9px 10px;
+            border: 1px solid rgba(175, 196, 220, 0.32);
+            border-radius: 6px;
+            background: #171717;
+            box-shadow: none;
+            color: #eaf2fb;
+            font-size: 12px;
+            line-height: 1.36;
+            white-space: nowrap;
+        }
+
+        @media (max-width: 1320px) {
+            .topbar,
+            .stage {
+                grid-template-columns: 1fr;
+            }
+
+            .heatmaps {
+                grid-template-columns: 1fr;
+            }
+
+            .heat-wrap {
+                height: auto;
+            }
+        }
+
+        @media (max-width: 760px) {
+            #app {
+                padding: 10px;
+            }
+
+            .control-panel,
+            .summary-panel {
+                grid-template-columns: 1fr;
+            }
+
+            .route-tabs {
+                grid-template-columns: 1fr;
+            }
+
+            .panel-head {
+                align-items: flex-start;
+                flex-direction: column;
+            }
+
+            .canvas-wrap {
+                min-height: 390px;
+                padding: 10px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div id="app">
+        <header class="topbar">
+            <section class="title-panel" aria-labelledby="page-title">
+                <h1 id="page-title">HVAC vs HVDC Cost Explorer</h1>
+                <p class="subtitle">Planning proxy for overhead, underground, and undersea routes. Compare route costs, terminal costs, converter stations, and long AC cable adders across expanded UHV ranges.</p>
+                <div class="model-badges">
+                    <span class="badge dc">HVDC cyan</span>
+                    <span class="badge ac">HVAC orange</span>
+                    <span class="badge">power matched</span>
+                    <span class="badge">route voltage caps</span>
+                    <span class="badge">route-specific km</span>
+                </div>
+            </section>
+
+            <section class="control-panel" aria-label="Model controls">
+                <div class="control">
+                    <div class="control-header"><span>Route type</span><output id="routeOut">Overhead</output></div>
+                    <div class="route-tabs" id="routeTabs">
+                        <button type="button" data-route="overhead" class="active">Overhead</button>
+                        <button type="button" data-route="underground">Underground</button>
+                        <button type="button" data-route="undersea">Undersea</button>
+                    </div>
+                </div>
+                <div class="control">
+                    <label class="control-header" for="power"><span>Power transfer</span><output id="powerOut">2.0 GW</output></label>
+                    <input id="power" type="range" min="500" max="12000" step="100" value="2000">
+                    <div class="slider-ends"><span>0.5 GW</span><span id="powerMaxOut">12.0 GW</span></div>
+                </div>
+                <div class="control">
+                    <label class="control-header" for="distance"><span>Distance</span><output id="distanceOut">300 km</output></label>
+                    <input id="distance" type="range" min="0" max="3000" step="5" value="300">
+                    <div class="slider-ends"><span>0 km</span><span id="distanceMaxOut">3,000 km</span></div>
+                </div>
+                <div class="control">
+                    <label class="control-header" for="acConfig"><span>HVAC build</span></label>
+                    <select id="acConfig">
+                        <option value="double" selected>Double-circuit benchmark</option>
+                        <option value="single">Single-circuit benchmark</option>
+                    </select>
+                </div>
+                <div class="control">
+                    <label class="control-header" for="converter"><span>HVDC converter</span></label>
+                    <select id="converter">
+                        <option value="LCC" selected>LCC terminal</option>
+                        <option value="VSC">VSC terminal</option>
+                    </select>
+                </div>
+                <div class="control">
+                    <label class="control-header" for="multiplier"><span>Route multiplier</span><output id="multOut">1.00x</output></label>
+                    <input id="multiplier" type="range" min="0.65" max="1.65" step="0.01" value="1">
+                    <div class="slider-ends"><span>low estimate</span><span>high estimate</span></div>
+                </div>
+            </section>
+
+            <section class="summary-panel" aria-label="Selected point summary">
+                <div class="metric"><span class="label">Selected HVAC</span><span id="hvacMetric" class="value">--</span><span id="hvacDetail" class="hint">--</span></div>
+                <div class="metric"><span class="label">Selected HVDC</span><span id="hvdcMetric" class="value">--</span><span id="hvdcDetail" class="hint">--</span></div>
+                <div class="metric"><span class="label">Delta</span><span id="deltaMetric" class="value">--</span><span class="hint">HVDC minus HVAC</span></div>
+                <div class="metric"><span class="label">Break-even</span><span id="breakMetric" class="value">--</span><span id="breakDetail" class="hint">--</span></div>
+            </section>
+        </header>
+
+        <main class="stage">
+            <section class="chart-panel">
+                <div class="panel-head">
+                    <h2 id="mainTitle">Overhead: cost vs distance at 500 kV</h2>
+                    <div class="head-meta">
+                        <span class="meta-chip">USD billions</span>
+                        <span class="meta-chip" id="axisNote">0-3,000 km</span>
+                    </div>
+                </div>
+                <div class="canvas-wrap">
+                    <canvas id="mainChart" class="chart-canvas" aria-label="HVAC and HVDC total cost curves"></canvas>
+                </div>
+                <div class="actions">
+                    <button type="button" class="primary" id="csvBtn">Export CSV</button>
+                    <button type="button" id="resetBtn">Reset view</button>
+                </div>
+            </section>
+
+            <aside class="side">
+                <section class="info-panel">
+                    <div class="panel-section">
+                        <div class="section-title">Model Notes <span class="tag">planning proxy</span></div>
+                        <div class="formula">
+                            HVAC = route cost/km x distance + AC terminals + cable compensation.<br>
+                            HVDC = route cost/km x distance + two converter stations.
+                        </div>
+                        <p class="note">The comparison is matched by delivered transfer power. Each point chooses a representative least-cost AC or DC voltage/system count internally. Overhead routes allow UHV anchors through 1,100 kV; underground and undersea cable routes are capped at 700 kV and 1,000 km.</p>
+                    </div>
+                    <div class="panel-section">
+                        <div class="section-title">Assumptions <span class="tag">route factors</span></div>
+                        <table>
+                            <tbody id="assumptionRows"></tbody>
+                        </table>
+                    </div>
+                </section>
+
+                <section class="info-panel">
+                    <div class="panel-section">
+                        <div class="section-title">Selected Point <span class="tag" id="pointTag">2 GW / 300 km</span></div>
+                        <table>
+                            <tbody id="breakdownRows"></tbody>
+                        </table>
+                    </div>
+                </section>
+            </aside>
+        </main>
+
+        <section class="heatmaps" aria-label="Route heatmaps">
+            <section class="heat-panel" data-heat="overhead">
+                <div class="panel-head">
+                    <h3>Overhead heatmap</h3>
+                    <span class="meta-chip">click to select</span>
+                </div>
+                <div class="heat-wrap"><canvas id="heat_overhead" class="heat-canvas"></canvas></div>
+                <div class="legend-row"><span>HVDC cheaper</span><span class="gradient"></span><span>HVAC cheaper</span></div>
+            </section>
+            <section class="heat-panel" data-heat="underground">
+                <div class="panel-head">
+                    <h3>Underground heatmap</h3>
+                    <span class="meta-chip">click to select</span>
+                </div>
+                <div class="heat-wrap"><canvas id="heat_underground" class="heat-canvas"></canvas></div>
+                <div class="legend-row"><span>HVDC cheaper</span><span class="gradient"></span><span>HVAC cheaper</span></div>
+            </section>
+            <section class="heat-panel" data-heat="undersea">
+                <div class="panel-head">
+                    <h3>Undersea heatmap</h3>
+                    <span class="meta-chip">click to select</span>
+                </div>
+                <div class="heat-wrap"><canvas id="heat_undersea" class="heat-canvas"></canvas></div>
+                <div class="legend-row"><span>HVDC cheaper</span><span class="gradient"></span><span>HVAC cheaper</span></div>
+            </section>
+        </section>
+
+        <p class="footer-note">Representative cost anchors are normalized into this self-contained model so the page works offline. Replace route, terminal, compensation, and converter constants with project-specific data before using this for procurement or siting decisions.</p>
+    </div>
+
+    <div id="tooltip"></div>
+
+    <script>
+        (() => {
+            "use strict";
+
+            const MODEL = {
+                mileToKm: 1.609344,
+                voltageRange: [250, 1100],
+                powerRange: [500, 12000],
+                distanceRange: [0, 3000],
+                acVoltages: [230, 345, 400, 500, 600, 765, 1000, 1100],
+                acSingleMileM: [2.3, 3.7, 4.1, 4.6, 5.0, 5.8, 7.4, 8.4],
+                acDoubleMileM: [3.6, 5.9, 6.5, 7.2, 7.9, 9.0, 11.5, 13.2],
+                acSingleCapacityMW: [500, 850, 1100, 1600, 2200, 3600, 5600, 6500],
+                acDoubleCapacityMW: [900, 1550, 2000, 3000, 4100, 6700, 10000, 12000],
+                acTerminalM: [12, 20, 24, 35, 44, 55, 76, 88],
+                hvdcVoltages: [250, 320, 400, 500, 600, 700, 800, 1000, 1100],
+                hvdcLineMileM: [2.3, 2.55, 2.8, 3.0, 3.2, 3.7, 4.3, 6.2, 7.4],
+                hvdcCapacityMW: [600, 900, 1300, 2000, 3000, 4200, 6200, 9600, 12000],
+                hvdcConverterM: {
+                    LCC: [119, 245, 355, 479, 577, 715, 855, 1115, 1250],
+                    VSC: [159, 320, 461, 620, 750, 920, 1085, 1410, 1580]
+                },
+                media: {
+                    overhead: {
+                        label: "Overhead",
+                        distanceMax: 3000,
+                        powerMax: 12000,
+                        voltageMax: 1100,
+                        acRouteFactor: 1.0,
+                        dcRouteFactor: 1.0,
+                        converterFactor: 1.0,
+                        acTerminalFactor: 1.0,
+                        warningKm: 1800,
+                        compIntervalKm: null,
+                        compEachM: 0,
+                        longCableFactor: 0
+                    },
+                    underground: {
+                        label: "Underground",
+                        distanceMax: 1000,
+                        powerMax: 5000,
+                        voltageMax: 700,
+                        acVoltages: [230, 275, 320, 400, 500, 525, 600, 640, 700],
+                        acSingleMileM: [8.4, 10.2, 12.0, 16.0, 22.0, 25.0, 31.0, 36.0, 44.0],
+                        acDoubleMileM: [12.5, 15.2, 18.0, 24.0, 32.0, 38.0, 47.0, 54.0, 66.0],
+                        acSingleCapacityMW: [320, 430, 560, 800, 1050, 1180, 1420, 1600, 1850],
+                        acDoubleCapacityMW: [600, 820, 1060, 1500, 1980, 2200, 2650, 3000, 3500],
+                        hvdcVoltages: [250, 275, 320, 400, 500, 525, 600, 640, 700],
+                        hvdcLineMileM: [6.4, 6.8, 7.6, 9.2, 11.8, 12.7, 15.0, 16.8, 19.8],
+                        hvdcCapacityMW: [650, 780, 1000, 1400, 2000, 2400, 3200, 3800, 5000],
+                        acRouteFactor: 1.0,
+                        dcRouteFactor: 1.0,
+                        converterFactor: 1.08,
+                        acTerminalFactor: 1.35,
+                        warningKm: 100,
+                        compIntervalKm: 60,
+                        compEachM: 24,
+                        longCableFactor: 0.08
+                    },
+                    undersea: {
+                        label: "Undersea",
+                        distanceMax: 1000,
+                        powerMax: 5000,
+                        voltageMax: 700,
+                        acVoltages: [230, 275, 320, 400, 500, 525, 600, 640, 700],
+                        acSingleMileM: [9.2, 11.3, 13.5, 18.0, 25.0, 29.0, 36.0, 42.0, 52.0],
+                        acDoubleMileM: [14.0, 17.2, 20.5, 27.5, 38.0, 44.0, 55.0, 64.0, 78.0],
+                        acSingleCapacityMW: [280, 380, 500, 720, 950, 1060, 1280, 1450, 1680],
+                        acDoubleCapacityMW: [520, 720, 950, 1360, 1800, 2000, 2420, 2750, 3200],
+                        hvdcVoltages: [250, 275, 320, 400, 500, 525, 600, 640, 700],
+                        hvdcLineMileM: [7.2, 7.6, 8.5, 10.2, 12.4, 13.2, 15.3, 17.2, 20.0],
+                        hvdcCapacityMW: [650, 780, 1000, 1400, 2000, 2400, 3200, 3800, 5000],
+                        acRouteFactor: 1.0,
+                        dcRouteFactor: 1.0,
+                        converterFactor: 1.4,
+                        acTerminalFactor: 1.5,
+                        warningKm: 70,
+                        compIntervalKm: 40,
+                        compEachM: 36,
+                        longCableFactor: 0.14
+                    }
+                }
+            };
+
+            const COLORS = {
+                hvac: "#ff9b4a",
+                hvdc: "#45d4ff",
+                grid: "rgba(175,196,220,0.16)",
+                gridStrong: "rgba(237,243,250,0.48)",
+                text: "#edf3fa",
+                muted: "#96a5b6",
+                dim: "#687585",
+                cyan: "#45d4ff",
+                yellow: "#ffd25e",
+                green: "#50e3a4",
+                bg: "#171717"
+            };
+
+            const state = {
+                route: "overhead",
+                powerMW: 2000,
+                distance: 300,
+                acConfig: "double",
+                converter: "LCC",
+                multiplier: 1
+            };
+
+            const els = {
+                routeTabs: document.getElementById("routeTabs"),
+                routeOut: document.getElementById("routeOut"),
+                power: document.getElementById("power"),
+                powerOut: document.getElementById("powerOut"),
+                powerMaxOut: document.getElementById("powerMaxOut"),
+                distance: document.getElementById("distance"),
+                distanceOut: document.getElementById("distanceOut"),
+                distanceMaxOut: document.getElementById("distanceMaxOut"),
+                acConfig: document.getElementById("acConfig"),
+                converter: document.getElementById("converter"),
+                multiplier: document.getElementById("multiplier"),
+                multOut: document.getElementById("multOut"),
+                mainChart: document.getElementById("mainChart"),
+                mainTitle: document.getElementById("mainTitle"),
+                axisNote: document.getElementById("axisNote"),
+                hvacMetric: document.getElementById("hvacMetric"),
+                hvdcMetric: document.getElementById("hvdcMetric"),
+                deltaMetric: document.getElementById("deltaMetric"),
+                breakMetric: document.getElementById("breakMetric"),
+                hvacDetail: document.getElementById("hvacDetail"),
+                hvdcDetail: document.getElementById("hvdcDetail"),
+                breakDetail: document.getElementById("breakDetail"),
+                pointTag: document.getElementById("pointTag"),
+                assumptionRows: document.getElementById("assumptionRows"),
+                breakdownRows: document.getElementById("breakdownRows"),
+                tooltip: document.getElementById("tooltip"),
+                csvBtn: document.getElementById("csvBtn"),
+                resetBtn: document.getElementById("resetBtn")
+            };
+
+            const heatCanvases = {
+                overhead: document.getElementById("heat_overhead"),
+                underground: document.getElementById("heat_underground"),
+                undersea: document.getElementById("heat_undersea")
+            };
+
+            let resizeHandle = 0;
+
+            init();
+
+            function init() {
+                updateAssumptionTable();
+                bindEvents();
+                redraw();
+            }
+
+            function clamp(value, low, high) {
+                return Math.min(high, Math.max(low, value));
+            }
+
+            function lerp(a, b, t) {
+                return a + (b - a) * t;
+            }
+
+            function interp(xs, ys, x) {
+                if (x <= xs[0]) {
+                    return ys[0];
+                }
+
+                for (let index = 1; index < xs.length; index += 1) {
+                    if (x <= xs[index]) {
+                        const t = (x - xs[index - 1]) / (xs[index] - xs[index - 1]);
+                        return lerp(ys[index - 1], ys[index], t);
+                    }
+                }
+
+                return ys[ys.length - 1];
+            }
+
+            function fmtMoneyM(value) {
+                const abs = Math.abs(value);
+                const sign = value < 0 ? "-" : "";
+
+                if (abs >= 1000) {
+                    const digits = abs >= 10000 ? 1 : 2;
+                    return `${sign}$${(abs / 1000).toFixed(digits)}B`;
+                }
+
+                return `${sign}$${abs.toFixed(abs >= 100 ? 0 : 1)}M`;
+            }
+
+            function fmtPerKm(value) {
+                return `$${value.toFixed(2)}M/km`;
+            }
+
+            function fmtKm(value) {
+                return `${Math.round(value).toLocaleString()} km`;
+            }
+
+            function fmtKv(value) {
+                return `${Math.round(value).toLocaleString()} kV`;
+            }
+
+            function fmtPower(valueMW) {
+                if (valueMW >= 1000) {
+                    return `${(valueMW / 1000).toFixed(valueMW >= 10000 ? 1 : 2).replace(/\.00$/, "")} GW`;
+                }
+
+                return `${Math.round(valueMW).toLocaleString()} MW`;
+            }
+
+            function media(route) {
+                return MODEL.media[route];
+            }
+
+            function maxDistance(route = state.route) {
+                return media(route).distanceMax || MODEL.distanceRange[1];
+            }
+
+            function maxVoltage(route = state.route) {
+                return media(route).voltageMax || MODEL.voltageRange[1];
+            }
+
+            function maxPower(route = state.route) {
+                return media(route).powerMax || MODEL.powerRange[1];
+            }
+
+            function acLinePerKm(voltage, config, route) {
+                const routeModel = media(route);
+                const voltages = routeModel.acVoltages || MODEL.acVoltages;
+                const data = config === "single"
+                    ? (routeModel.acSingleMileM || MODEL.acSingleMileM)
+                    : (routeModel.acDoubleMileM || MODEL.acDoubleMileM);
+
+                return interp(voltages, data, voltage) / MODEL.mileToKm;
+            }
+
+            function acCapacityMW(voltage, config, route) {
+                const routeModel = media(route);
+                const voltages = routeModel.acVoltages || MODEL.acVoltages;
+                const data = config === "single"
+                    ? (routeModel.acSingleCapacityMW || MODEL.acSingleCapacityMW)
+                    : (routeModel.acDoubleCapacityMW || MODEL.acDoubleCapacityMW);
+
+                return interp(voltages, data, voltage);
+            }
+
+            function dcLinePerKm(voltage, route) {
+                const routeModel = media(route);
+                const voltages = routeModel.hvdcVoltages || MODEL.hvdcVoltages;
+                const data = routeModel.hvdcLineMileM || MODEL.hvdcLineMileM;
+
+                return interp(voltages, data, voltage) / MODEL.mileToKm;
+            }
+
+            function dcCapacityMW(voltage, route) {
+                const routeModel = media(route);
+                const voltages = routeModel.hvdcVoltages || MODEL.hvdcVoltages;
+                const data = routeModel.hvdcCapacityMW || MODEL.hvdcCapacityMW;
+
+                return interp(voltages, data, voltage);
+            }
+
+            function converterEach(voltage, kind) {
+                return interp(MODEL.hvdcVoltages, MODEL.hvdcConverterM[kind] || MODEL.hvdcConverterM.LCC, voltage);
+            }
+
+            function acTerminalEach(voltage) {
+                return interp(MODEL.acVoltages, MODEL.acTerminalM, voltage);
+            }
+
+            function acCompensation(voltage, distance, route) {
+                const routeModel = media(route);
+
+                if (!routeModel.compIntervalKm) {
+                    return 0;
+                }
+
+                const compensationCount = Math.max(0, Math.ceil(distance / routeModel.compIntervalKm) - 1);
+                const shuntCompensation = compensationCount * routeModel.compEachM * Math.pow(voltage / 400, 0.8);
+                const overWarning = Math.max(0, distance - routeModel.warningKm);
+                const longCableAdder = Math.pow(overWarning / 100, 1.55) * distance * routeModel.longCableFactor * Math.pow(voltage / 400, 0.62);
+
+                return shuntCompensation + longCableAdder;
+            }
+
+            function allowedVoltages(route, kind) {
+                const routeModel = media(route);
+                const source = kind === "ac"
+                    ? (routeModel.acVoltages || MODEL.acVoltages)
+                    : (routeModel.hvdcVoltages || MODEL.hvdcVoltages);
+
+                return source.filter((voltage) => voltage <= maxVoltage(route));
+            }
+
+            function bestAcOption(route, powerMW, distance, smoothSystems = false) {
+                const routeModel = media(route);
+                let best = null;
+
+                for (const voltage of allowedVoltages(route, "ac")) {
+                    const capacityMW = acCapacityMW(voltage, state.acConfig, route);
+                    const systems = smoothSystems ? Math.max(1, powerMW / capacityMW) : Math.max(1, Math.ceil(powerMW / capacityMW));
+                    const routePerKm = acLinePerKm(voltage, state.acConfig, route) * routeModel.acRouteFactor * state.multiplier * systems;
+                    const routeCost = routePerKm * distance;
+                    const terminals = 2 * acTerminalEach(voltage) * routeModel.acTerminalFactor * systems;
+                    const comp = acCompensation(voltage, distance, route) * systems;
+                    const total = routeCost + terminals + comp;
+                    const option = { total, routeCost, routePerKm, terminals, comp, voltage, systems, capacityMW };
+
+                    if (!best || option.total < best.total) {
+                        best = option;
+                    }
+                }
+
+                return best;
+            }
+
+            function bestDcOption(route, powerMW, distance, smoothSystems = false) {
+                const routeModel = media(route);
+                let best = null;
+
+                for (const voltage of allowedVoltages(route, "dc")) {
+                    const capacityMW = dcCapacityMW(voltage, route);
+                    const systems = smoothSystems ? Math.max(1, powerMW / capacityMW) : Math.max(1, Math.ceil(powerMW / capacityMW));
+                    const routePerKm = dcLinePerKm(voltage, route) * routeModel.dcRouteFactor * state.multiplier * systems;
+                    const routeCost = routePerKm * distance;
+                    const converters = 2 * converterEach(voltage) * routeModel.converterFactor * systems;
+                    const total = routeCost + converters;
+                    const option = { total, routeCost, routePerKm, converters, voltage, systems, capacityMW };
+
+                    if (!best || option.total < best.total) {
+                        best = option;
+                    }
+                }
+
+                return best;
+            }
+
+            function costs(route, powerMW, distance, options = {}) {
+                const ac = bestAcOption(route, powerMW, distance, options.smoothSystems);
+                const dc = bestDcOption(route, powerMW, distance, options.smoothSystems);
+
+                return {
+                    hvac: ac.total,
+                    hvdc: dc.total,
+                    acRoute: ac.routePerKm,
+                    dcRoute: dc.routePerKm,
+                    acTerm: ac.terminals,
+                    comp: ac.comp,
+                    dcTerm: dc.converters,
+                    acVoltage: ac.voltage,
+                    dcVoltage: dc.voltage,
+                    acSystems: ac.systems,
+                    dcSystems: dc.systems,
+                    acCapacityMW: ac.capacityMW,
+                    dcCapacityMW: dc.capacityMW
+                };
+            }
+
+            function breakEven(route, powerMW) {
+                let previousDistance = 0;
+                let previousDelta = costs(route, powerMW, 0).hvdc - costs(route, powerMW, 0).hvac;
+
+                for (let distance = 2; distance <= maxDistance(route); distance += 2) {
+                    const delta = costs(route, powerMW, distance).hvdc - costs(route, powerMW, distance).hvac;
+
+                    if ((previousDelta >= 0 && delta <= 0) || (previousDelta <= 0 && delta >= 0)) {
+                        const t = previousDelta === delta ? 0 : Math.abs(previousDelta) / (Math.abs(previousDelta) + Math.abs(delta));
+                        return previousDistance + t * (distance - previousDistance);
+                    }
+
+                    previousDistance = distance;
+                    previousDelta = delta;
+                }
+
+                return null;
+            }
+
+            function setCanvasSize(canvas) {
+                const rect = canvas.getBoundingClientRect();
+                const dpr = window.devicePixelRatio || 1;
+                canvas.width = Math.max(1, Math.round(rect.width * dpr));
+                canvas.height = Math.max(1, Math.round(rect.height * dpr));
+                const ctx = canvas.getContext("2d");
+                ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+                return { ctx, w: rect.width, h: rect.height };
+            }
+
+            function niceMax(value) {
+                if (value <= 0) {
+                    return 1;
+                }
+
+                const power = Math.pow(10, Math.floor(Math.log10(value)));
+                const normalized = value / power;
+
+                if (normalized <= 1.2) {
+                    return 1.2 * power;
+                }
+                if (normalized <= 2) {
+                    return 2 * power;
+                }
+                if (normalized <= 5) {
+                    return 5 * power;
+                }
+                return 10 * power;
+            }
+
+            function drawGrid(ctx, plot, xMax, yMax) {
+                ctx.save();
+                ctx.strokeStyle = COLORS.grid;
+                ctx.lineWidth = 1;
+                ctx.fillStyle = COLORS.muted;
+                ctx.font = "12px Segoe UI, system-ui, sans-serif";
+                ctx.textAlign = "center";
+                ctx.textBaseline = "top";
+
+                for (let index = 0; index <= 6; index += 1) {
+                    const x = plot.x + plot.w * index / 6;
+                    const label = Math.round(xMax * index / 6).toLocaleString();
+                    ctx.beginPath();
+                    ctx.moveTo(x, plot.y);
+                    ctx.lineTo(x, plot.y + plot.h);
+                    ctx.stroke();
+                    ctx.fillText(label, x, plot.y + plot.h + 10);
+                }
+
+                ctx.textAlign = "right";
+                ctx.textBaseline = "middle";
+                for (let index = 0; index <= 5; index += 1) {
+                    const y = plot.y + plot.h - plot.h * index / 5;
+                    const label = `$${(yMax * index / 5 / 1000).toFixed(yMax >= 100000 ? 0 : 1)}B`;
+                    ctx.beginPath();
+                    ctx.moveTo(plot.x, y);
+                    ctx.lineTo(plot.x + plot.w, y);
+                    ctx.stroke();
+                    ctx.fillText(label, plot.x - 10, y);
+                }
+
+                ctx.strokeStyle = COLORS.gridStrong;
+                ctx.lineWidth = 1.2;
+                ctx.strokeRect(plot.x, plot.y, plot.w, plot.h);
+
+                ctx.fillStyle = COLORS.muted;
+                ctx.textAlign = "center";
+                ctx.textBaseline = "bottom";
+                ctx.fillText("Distance (km)", plot.x + plot.w / 2, plot.y + plot.h + 42);
+                ctx.save();
+                ctx.translate(18, plot.y + plot.h / 2);
+                ctx.rotate(-Math.PI / 2);
+                ctx.fillText("Total cost (USD)", 0, 0);
+                ctx.restore();
+                ctx.restore();
+            }
+
+            function drawLine(ctx, plot, route, powerMW, xMax, yMax, kind) {
+                ctx.save();
+                ctx.strokeStyle = kind === "hvac" ? COLORS.hvac : COLORS.hvdc;
+                ctx.lineWidth = 3;
+                ctx.lineJoin = "round";
+                ctx.lineCap = "round";
+                ctx.beginPath();
+
+                const steps = 280;
+                for (let index = 0; index <= steps; index += 1) {
+                    const distance = xMax * index / steps;
+                    const cost = costs(route, powerMW, distance)[kind];
+                    const x = plot.x + plot.w * distance / xMax;
+                    const y = plot.y + plot.h - plot.h * cost / yMax;
+
+                    if (index === 0) {
+                        ctx.moveTo(x, y);
+                    } else {
+                        ctx.lineTo(x, y);
+                    }
+                }
+
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            function drawMainChart() {
+                const { ctx, w, h } = setCanvasSize(els.mainChart);
+                ctx.clearRect(0, 0, w, h);
+
+                const route = state.route;
+                const powerMW = state.powerMW;
+                const xMax = maxDistance(route);
+                let maxCost = 0;
+
+                for (let index = 0; index <= 160; index += 1) {
+                    const distance = xMax * index / 160;
+                    const sample = costs(route, powerMW, distance);
+                    maxCost = Math.max(maxCost, sample.hvac, sample.hvdc);
+                }
+
+                const yMax = niceMax(maxCost * 1.04);
+                const plot = {
+                    x: 74,
+                    y: 28,
+                    w: Math.max(10, w - 108),
+                    h: Math.max(10, h - 92)
+                };
+
+                drawGrid(ctx, plot, xMax, yMax);
+                drawWarningZone(ctx, plot, xMax, route);
+                drawLine(ctx, plot, route, powerMW, xMax, yMax, "hvac");
+                drawLine(ctx, plot, route, powerMW, xMax, yMax, "hvdc");
+                drawSelection(ctx, plot, xMax, yMax, route, powerMW);
+                drawLegend(ctx, plot);
+            }
+
+            function drawWarningZone(ctx, plot, xMax, route) {
+                const routeModel = media(route);
+
+                if (route === "overhead" || routeModel.warningKm >= xMax) {
+                    return;
+                }
+
+                const x = plot.x + plot.w * routeModel.warningKm / xMax;
+
+                ctx.save();
+                ctx.strokeStyle = "rgba(255, 210, 94, 0.58)";
+                ctx.setLineDash([6, 5]);
+                ctx.beginPath();
+                ctx.moveTo(x, plot.y);
+                ctx.lineTo(x, plot.y + plot.h);
+                ctx.stroke();
+                ctx.setLineDash([]);
+                ctx.fillStyle = "rgba(255, 210, 94, 0.92)";
+                ctx.font = "12px Segoe UI, system-ui, sans-serif";
+                ctx.textAlign = "left";
+                ctx.textBaseline = "top";
+                ctx.fillText("AC cable warning zone", x + 8, plot.y + 18);
+                ctx.restore();
+            }
+
+            function drawSelection(ctx, plot, xMax, yMax, route, powerMW) {
+                const selected = costs(route, powerMW, state.distance);
+                const x = plot.x + plot.w * state.distance / xMax;
+
+                ctx.save();
+                ctx.strokeStyle = "rgba(237, 243, 250, 0.42)";
+                ctx.setLineDash([4, 5]);
+                ctx.beginPath();
+                ctx.moveTo(x, plot.y);
+                ctx.lineTo(x, plot.y + plot.h);
+                ctx.stroke();
+                ctx.setLineDash([]);
+
+                for (const [kind, color] of [["hvac", COLORS.hvac], ["hvdc", COLORS.hvdc]]) {
+                    const y = plot.y + plot.h - plot.h * selected[kind] / yMax;
+                    ctx.fillStyle = color;
+                    ctx.beginPath();
+                    ctx.arc(x, y, 5.5, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.strokeStyle = COLORS.bg;
+                    ctx.lineWidth = 2;
+                    ctx.stroke();
+                }
+
+                const crossing = breakEven(route, powerMW);
+                if (crossing !== null) {
+                    const bx = plot.x + plot.w * crossing / xMax;
+                    const alignRight = bx > plot.x + plot.w - 150;
+                    ctx.strokeStyle = "rgba(80, 227, 164, 0.72)";
+                    ctx.setLineDash([9, 5]);
+                    ctx.beginPath();
+                    ctx.moveTo(bx, plot.y);
+                    ctx.lineTo(bx, plot.y + plot.h);
+                    ctx.stroke();
+                    ctx.setLineDash([]);
+                    ctx.fillStyle = "rgba(80, 227, 164, 0.96)";
+                    ctx.font = "12px Segoe UI, system-ui, sans-serif";
+                    ctx.textAlign = alignRight ? "right" : "left";
+                    ctx.textBaseline = "top";
+                    ctx.fillText(`break-even ${fmtKm(crossing)}`, bx + (alignRight ? -8 : 8), plot.y + 38);
+                }
+
+                ctx.restore();
+            }
+
+            function drawLegend(ctx, plot) {
+                const x = plot.x + 16;
+                const y = plot.y + 16;
+
+                ctx.save();
+                ctx.font = "800 13px Segoe UI, system-ui, sans-serif";
+                ctx.textAlign = "left";
+                ctx.textBaseline = "middle";
+                ctx.fillStyle = COLORS.hvac;
+                ctx.fillRect(x, y, 22, 3);
+                ctx.fillStyle = COLORS.text;
+                ctx.fillText("HVAC", x + 30, y + 1);
+                ctx.fillStyle = COLORS.hvdc;
+                ctx.fillRect(x + 102, y, 22, 3);
+                ctx.fillStyle = COLORS.text;
+                ctx.fillText("HVDC", x + 132, y + 1);
+                ctx.restore();
+            }
+
+            function drawHeatmap(route) {
+                const canvas = heatCanvases[route];
+                const { ctx, w, h } = setCanvasSize(canvas);
+                ctx.clearRect(0, 0, w, h);
+
+                const pad = { l: 56, r: 14, t: 16, b: 36 };
+                const plot = {
+                    x: pad.l,
+                    y: pad.t,
+                    w: Math.max(10, w - pad.l - pad.r),
+                    h: Math.max(10, h - pad.t - pad.b)
+                };
+                const xMax = maxDistance(route);
+                const pMin = MODEL.powerRange[0];
+                const pMax = maxPower(route);
+                const cols = Math.max(220, Math.min(560, Math.round(plot.w)));
+                const rows = Math.max(220, Math.min(560, Math.round(plot.h)));
+                const img = ctx.createImageData(cols, rows);
+
+                for (let py = 0; py < rows; py += 1) {
+                    const powerMW = pMax - (pMax - pMin) * py / Math.max(rows - 1, 1);
+
+                    for (let px = 0; px < cols; px += 1) {
+                        const distance = xMax * px / Math.max(cols - 1, 1);
+                        const result = costs(route, powerMW, distance, { smoothSystems: true });
+                        const delta = result.hvdc - result.hvac;
+                        const limit = route === "overhead" ? 2200 : 6500;
+                        const t = Math.sign(delta) * Math.pow(Math.abs(clamp(delta / limit, -1, 1)), 0.58);
+                        let r;
+                        let g;
+                        let b;
+
+                        if (t < 0) {
+                            const q = -t;
+                            r = lerp(226, 0, q);
+                            g = lerp(232, 183, q);
+                            b = lerp(240, 255, q);
+                        } else {
+                            const q = t;
+                            r = lerp(226, 255, q);
+                            g = lerp(232, 77, q);
+                            b = lerp(240, 0, q);
+                        }
+
+                        const i = (py * cols + px) * 4;
+                        img.data[i] = r;
+                        img.data[i + 1] = g;
+                        img.data[i + 2] = b;
+                        img.data[i + 3] = 255;
+                    }
+                }
+
+                const offscreen = document.createElement("canvas");
+                offscreen.width = cols;
+                offscreen.height = rows;
+                offscreen.getContext("2d").putImageData(img, 0, 0);
+                ctx.drawImage(offscreen, plot.x, plot.y, plot.w, plot.h);
+                drawHeatAxes(ctx, plot, w, h, xMax, pMin, pMax);
+            }
+
+            function drawHeatAxes(ctx, plot, w, h, xMax, pMin, pMax) {
+                ctx.save();
+                ctx.strokeStyle = COLORS.gridStrong;
+                ctx.lineWidth = 1;
+                ctx.strokeRect(plot.x, plot.y, plot.w, plot.h);
+                ctx.fillStyle = COLORS.muted;
+                ctx.font = "11px Segoe UI, system-ui, sans-serif";
+                ctx.textAlign = "center";
+                ctx.textBaseline = "top";
+
+                for (let index = 0; index <= 3; index += 1) {
+                    const x = plot.x + plot.w * index / 3;
+                    ctx.fillText(Math.round(xMax * index / 3).toLocaleString(), x, plot.y + plot.h + 8);
+                    ctx.strokeStyle = "rgba(15, 23, 42, 0.34)";
+                    ctx.beginPath();
+                    ctx.moveTo(x, plot.y);
+                    ctx.lineTo(x, plot.y + plot.h);
+                    ctx.stroke();
+                }
+
+                ctx.textAlign = "right";
+                ctx.textBaseline = "middle";
+                for (let index = 0; index <= 4; index += 1) {
+                    const y = plot.y + plot.h * index / 4;
+                    const powerMW = pMax - (pMax - pMin) * index / 4;
+                    ctx.fillText(fmtPower(powerMW), plot.x - 8, y);
+                }
+
+                ctx.textAlign = "center";
+                ctx.textBaseline = "bottom";
+                ctx.fillText("km", plot.x + plot.w / 2, h - 3);
+                ctx.restore();
+            }
+
+            function updateReadouts() {
+                const selected = costs(state.route, state.powerMW, state.distance);
+                const delta = selected.hvdc - selected.hvac;
+                const routeLabel = media(state.route).label;
+                const crossing = breakEven(state.route, state.powerMW);
+
+                els.routeOut.textContent = routeLabel;
+                els.mainTitle.textContent = `${routeLabel}: cost vs distance at ${fmtPower(state.powerMW)}`;
+                els.axisNote.textContent = `0-${fmtKm(maxDistance(state.route))}`;
+                els.powerOut.textContent = fmtPower(state.powerMW);
+                els.powerMaxOut.textContent = fmtPower(maxPower(state.route));
+                els.distanceOut.textContent = fmtKm(state.distance);
+                els.distanceMaxOut.textContent = fmtKm(maxDistance(state.route));
+                els.multOut.textContent = `${Number(state.multiplier).toFixed(2)}x`;
+                els.hvacMetric.textContent = fmtMoneyM(selected.hvac);
+                els.hvdcMetric.textContent = fmtMoneyM(selected.hvdc);
+                els.hvacDetail.textContent = `${selected.acSystems} x ${fmtKv(selected.acVoltage)} ${state.acConfig} AC, ${fmtPerKm(selected.acRoute)}.`;
+                els.hvdcDetail.textContent = `${selected.dcSystems} x +/-${fmtKv(selected.dcVoltage)} DC, ${fmtPerKm(selected.dcRoute)}.`;
+                els.deltaMetric.textContent = delta <= 0 ? `HVDC saves ${fmtMoneyM(Math.abs(delta))}` : `HVDC adds ${fmtMoneyM(Math.abs(delta))}`;
+                els.deltaMetric.style.color = delta <= 0 ? COLORS.cyan : "#ffbe82";
+                els.pointTag.textContent = `${fmtPower(state.powerMW)} / ${fmtKm(state.distance)}`;
+
+                if (crossing === null) {
+                    els.breakMetric.textContent = "No crossing";
+                    els.breakDetail.textContent = `within 0-${fmtKm(maxDistance(state.route))}`;
+                } else {
+                    els.breakMetric.textContent = fmtKm(crossing);
+                    els.breakDetail.textContent = crossing < state.distance ? "Selected distance is beyond break-even." : "Selected distance is before break-even.";
+                }
+
+                els.breakdownRows.innerHTML = `
+                    <tr><th>Route</th><td>${routeLabel}</td></tr>
+                    <tr><th>Power transfer</th><td>${fmtPower(state.powerMW)}</td></tr>
+                    <tr><th>Distance</th><td>${fmtKm(state.distance)}</td></tr>
+                    <tr><th>HVAC buildout</th><td>${selected.acSystems} x ${fmtKv(selected.acVoltage)} ${state.acConfig} AC (${fmtPower(selected.acCapacityMW)} each)</td></tr>
+                    <tr><th>HVDC buildout</th><td>${selected.dcSystems} x +/-${fmtKv(selected.dcVoltage)} ${state.converter} bipole (${fmtPower(selected.dcCapacityMW)} each)</td></tr>
+                    <tr><th>HVAC route</th><td>${fmtMoneyM(selected.acRoute * state.distance)} (${fmtPerKm(selected.acRoute)})</td></tr>
+                    <tr><th>HVAC fixed/comp.</th><td>${fmtMoneyM(selected.acTerm + selected.comp)} (${fmtMoneyM(selected.comp)} compensation)</td></tr>
+                    <tr><th>HVDC route</th><td>${fmtMoneyM(selected.dcRoute * state.distance)} (${fmtPerKm(selected.dcRoute)})</td></tr>
+                    <tr><th>HVDC converters</th><td>${fmtMoneyM(selected.dcTerm)} (${state.converter}, two ends)</td></tr>
+                `;
+            }
+
+            function updateAssumptionTable() {
+                const rows = Object.entries(MODEL.media).map(([key, value]) => {
+                    const ac500 = costs(key, 2000, Math.min(100, value.distanceMax)).acRoute;
+                    const dc500 = costs(key, 2000, Math.min(100, value.distanceMax)).dcRoute;
+                    const note = key === "overhead"
+                        ? "No cable compensation adder."
+                        : `Warning zone after about ${fmtKm(value.warningKm)}; compensation every about ${fmtKm(value.compIntervalKm)}.`;
+
+                    return `
+                        <tr>
+                            <th>${value.label}</th>
+                            <td>Max ${fmtPower(value.powerMax)} and ${fmtKm(value.distanceMax)}. Example at 2 GW: AC ${fmtPerKm(ac500)}, DC ${fmtPerKm(dc500)}. Converter ${value.converterFactor.toFixed(2)}x. ${note}</td>
+                        </tr>
+                    `;
+                }).join("");
+
+                els.assumptionRows.innerHTML = rows;
+            }
+
+            function redraw() {
+                const routeMaxDistance = maxDistance(state.route);
+                const routeMaxPower = maxPower(state.route);
+                state.distance = clamp(state.distance, MODEL.distanceRange[0], routeMaxDistance);
+                state.powerMW = clamp(state.powerMW, MODEL.powerRange[0], routeMaxPower);
+                els.distance.max = String(routeMaxDistance);
+                els.power.max = String(routeMaxPower);
+                els.distance.value = String(state.distance);
+                els.power.value = String(state.powerMW);
+
+                for (const button of els.routeTabs.querySelectorAll("button")) {
+                    button.classList.toggle("active", button.dataset.route === state.route);
+                }
+
+                updateReadouts();
+                drawMainChart();
+
+                for (const route of Object.keys(heatCanvases)) {
+                    drawHeatmap(route);
+                }
+            }
+
+            function scheduleRedraw() {
+                window.cancelAnimationFrame(resizeHandle);
+                resizeHandle = window.requestAnimationFrame(redraw);
+            }
+
+            function currentCSV() {
+                const route = state.route;
+                const powerMW = state.powerMW;
+                const rows = [[
+                    "route",
+                    "power_MW",
+                    "distance_km",
+                    "hvac_total_MUSD",
+                    "hvdc_total_MUSD",
+                    "delta_hvdc_minus_hvac_MUSD",
+                    "hvac_route_MUSD_per_km",
+                    "hvdc_route_MUSD_per_km",
+                    "hvac_fixed_and_comp_MUSD",
+                    "hvdc_converter_MUSD",
+                    "hvac_voltage_kV",
+                    "hvdc_voltage_kV",
+                    "hvac_systems",
+                    "hvdc_systems"
+                ]];
+
+                for (let distance = MODEL.distanceRange[0]; distance <= maxDistance(route); distance += 10) {
+                    const result = costs(route, powerMW, distance);
+                    rows.push([
+                        route,
+                        powerMW.toFixed(0),
+                        distance.toFixed(0),
+                        result.hvac.toFixed(3),
+                        result.hvdc.toFixed(3),
+                        (result.hvdc - result.hvac).toFixed(3),
+                        result.acRoute.toFixed(5),
+                        result.dcRoute.toFixed(5),
+                        (result.acTerm + result.comp).toFixed(3),
+                        result.dcTerm.toFixed(3),
+                        result.acVoltage.toFixed(0),
+                        result.dcVoltage.toFixed(0),
+                        result.acSystems.toFixed(0),
+                        result.dcSystems.toFixed(0)
+                    ]);
+                }
+
+                return rows.map((row) => row.map((value) => `"${String(value).replace(/"/g, "\"\"")}"`).join(",")).join("\n");
+            }
+
+            function downloadCSV() {
+                const blob = new Blob([currentCSV()], { type: "text/csv;charset=utf-8" });
+                const url = URL.createObjectURL(blob);
+                const link = document.createElement("a");
+                link.href = url;
+                link.download = `hvac_hvdc_${state.route}_${Math.round(state.powerMW)}MW.csv`;
+                document.body.append(link);
+                link.click();
+                link.remove();
+                URL.revokeObjectURL(url);
+            }
+
+            function bindEvents() {
+                els.routeTabs.addEventListener("click", (event) => {
+                    const button = event.target.closest("button[data-route]");
+                    if (!button) {
+                        return;
+                    }
+                    state.route = button.dataset.route;
+                    redraw();
+                });
+
+                els.power.addEventListener("input", (event) => {
+                    state.powerMW = Number(event.target.value);
+                    redraw();
+                });
+
+                els.distance.addEventListener("input", (event) => {
+                    state.distance = Number(event.target.value);
+                    redraw();
+                });
+
+                els.acConfig.addEventListener("change", (event) => {
+                    state.acConfig = event.target.value;
+                    redraw();
+                });
+
+                els.converter.addEventListener("change", (event) => {
+                    state.converter = event.target.value;
+                    redraw();
+                });
+
+                els.multiplier.addEventListener("input", (event) => {
+                    state.multiplier = Number(event.target.value);
+                    redraw();
+                });
+
+                els.csvBtn.addEventListener("click", downloadCSV);
+
+                els.resetBtn.addEventListener("click", () => {
+                    Object.assign(state, {
+                        route: "overhead",
+                        powerMW: 2000,
+                        distance: 300,
+                        acConfig: "double",
+                        converter: "LCC",
+                        multiplier: 1
+                    });
+                    els.power.value = String(state.powerMW);
+                    els.distance.value = String(state.distance);
+                    els.acConfig.value = state.acConfig;
+                    els.converter.value = state.converter;
+                    els.multiplier.value = String(state.multiplier);
+                    redraw();
+                });
+
+                window.addEventListener("resize", scheduleRedraw);
+
+                els.mainChart.addEventListener("mousemove", onMainChartMove);
+                els.mainChart.addEventListener("mouseleave", () => {
+                    els.tooltip.style.opacity = 0;
+                });
+
+                for (const [route, canvas] of Object.entries(heatCanvases)) {
+                    canvas.addEventListener("click", (event) => onHeatmapClick(event, route, canvas));
+                }
+            }
+
+            function onMainChartMove(event) {
+                const rect = els.mainChart.getBoundingClientRect();
+                const plot = {
+                    x: 74,
+                    y: 28,
+                    w: Math.max(10, rect.width - 108),
+                    h: Math.max(10, rect.height - 92)
+                };
+                const mx = event.clientX - rect.left;
+                const my = event.clientY - rect.top;
+
+                if (mx < plot.x || mx > plot.x + plot.w || my < plot.y || my > plot.y + plot.h) {
+                    els.tooltip.style.opacity = 0;
+                    return;
+                }
+
+                const distance = clamp((mx - plot.x) / plot.w, 0, 1) * maxDistance(state.route);
+                const result = costs(state.route, state.powerMW, distance);
+                els.tooltip.style.opacity = 1;
+                els.tooltip.style.left = `${event.clientX}px`;
+                els.tooltip.style.top = `${event.clientY}px`;
+                els.tooltip.innerHTML = `
+                    <strong>${media(state.route).label} / ${fmtKm(distance)} / ${fmtPower(state.powerMW)}</strong><br>
+                    HVAC ${fmtMoneyM(result.hvac)}<br>
+                    HVDC ${fmtMoneyM(result.hvdc)}<br>
+                    Delta ${fmtMoneyM(result.hvdc - result.hvac)}
+                `;
+            }
+
+            function onHeatmapClick(event, route, canvas) {
+                const rect = canvas.getBoundingClientRect();
+                const pad = { l: 56, r: 14, t: 16, b: 36 };
+                const plot = {
+                    x: pad.l,
+                    y: pad.t,
+                    w: rect.width - pad.l - pad.r,
+                    h: rect.height - pad.t - pad.b
+                };
+                const mx = event.clientX - rect.left;
+                const my = event.clientY - rect.top;
+
+                if (mx < plot.x || mx > plot.x + plot.w || my < plot.y || my > plot.y + plot.h) {
+                    return;
+                }
+
+                const pMin = MODEL.powerRange[0];
+                const pMax = maxPower(route);
+                state.route = route;
+                state.distance = Math.round(((mx - plot.x) / plot.w * maxDistance(route)) / 5) * 5;
+                state.powerMW = Math.round((pMax - (my - plot.y) / plot.h * (pMax - pMin)) / 100) * 100;
+                redraw();
+            }
+        })();
+    </script>
+</body>
+
+</html>

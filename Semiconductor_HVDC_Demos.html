@@ -1,0 +1,2737 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" href="data:,">
+    <title>Semiconductor HVDC Demos</title>
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        :root {
+            --bg: #171717;
+            --panel: rgba(14, 14, 14, 0.9);
+            --panel-strong: rgba(8, 8, 8, 0.95);
+            --line: rgba(255, 255, 255, 0.16);
+            --line-strong: rgba(255, 255, 255, 0.36);
+            --text: #ffffff;
+            --muted: #aeb5ba;
+            --dim: #747d84;
+            --yellow: #FFFF00;
+            --red: #ff4a4a;
+            --green: #65e59c;
+            --blue: #62b7ff;
+            --orange: #ffad42;
+            --radius: 8px;
+            --shadow: 0 22px 60px rgba(0, 0, 0, 0.42);
+        }
+
+        html,
+        body {
+            width: 100%;
+            height: 100%;
+            margin: 0;
+            overflow: hidden;
+            background: var(--bg);
+            color: var(--text);
+            font-family: "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+            letter-spacing: 0;
+        }
+
+        button,
+        input {
+            font: inherit;
+        }
+
+        button {
+            color: inherit;
+        }
+
+        #app {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            overflow: hidden;
+            background: var(--bg);
+        }
+
+        #board {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            display: block;
+            background: var(--bg);
+        }
+
+        .topbar,
+        .inspector,
+        .status-strip {
+            position: absolute;
+            z-index: 10;
+            border: 1px solid var(--line);
+            border-radius: var(--radius);
+            background: var(--panel);
+            backdrop-filter: blur(16px);
+            box-shadow: var(--shadow);
+        }
+
+        .topbar {
+            top: 14px;
+            left: 14px;
+            right: 14px;
+            min-height: 86px;
+            display: grid;
+            grid-template-columns: minmax(230px, auto) 1fr auto;
+            gap: 12px;
+            align-items: center;
+            padding: 12px;
+        }
+
+        h1 {
+            margin: 0;
+            color: #ffffff;
+            font-size: clamp(18px, 1.35vw, 25px);
+            line-height: 1.05;
+            font-weight: 760;
+        }
+
+        .speed-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            margin-top: 8px;
+            min-height: 30px;
+            padding: 5px 9px;
+            border: 1px solid rgba(255, 255, 0, 0.34);
+            border-radius: 6px;
+            background: rgba(255, 255, 0, 0.08);
+            color: #ffffd7;
+            font-size: 12px;
+            font-weight: 720;
+            white-space: nowrap;
+        }
+
+        .speed-pill::before {
+            content: "";
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: var(--yellow);
+            box-shadow: 0 0 13px var(--yellow);
+        }
+
+        .tools,
+        .control-stack {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            align-items: center;
+        }
+
+        .tools {
+            justify-content: center;
+        }
+
+        .control-stack {
+            justify-content: flex-end;
+        }
+
+        .tool-btn,
+        .control-btn {
+            min-height: 34px;
+            border: 1px solid var(--line);
+            border-radius: 6px;
+            background: rgba(255, 255, 255, 0.055);
+            padding: 7px 10px;
+            cursor: pointer;
+            transition: background 150ms ease, border-color 150ms ease, transform 150ms ease;
+            font-size: 12px;
+            font-weight: 720;
+            white-space: nowrap;
+        }
+
+        .tool-btn:hover,
+        .control-btn:hover {
+            border-color: var(--line-strong);
+            background: rgba(255, 255, 255, 0.1);
+        }
+
+        .tool-btn:active,
+        .control-btn:active {
+            transform: translateY(1px);
+        }
+
+        .tool-btn.active {
+            color: #070707;
+            border-color: rgba(255, 255, 0, 0.92);
+            background: var(--yellow);
+            box-shadow: 0 0 18px rgba(255, 255, 0, 0.22);
+        }
+
+        .control-group {
+            display: grid;
+            grid-template-columns: auto 145px auto;
+            gap: 8px;
+            align-items: center;
+            min-height: 34px;
+            padding: 0 8px;
+            border: 1px solid rgba(255, 255, 0, 0.24);
+            border-radius: 6px;
+            background: rgba(255, 255, 0, 0.07);
+            color: #ffffd2;
+            font-size: 12px;
+            font-weight: 760;
+            white-space: nowrap;
+        }
+
+        .control-group.hidden {
+            display: none;
+        }
+
+        .control-group input {
+            width: 145px;
+            accent-color: var(--yellow);
+        }
+
+        .inspector {
+            top: 118px;
+            right: 14px;
+            width: min(320px, calc(100vw - 28px));
+            max-height: calc(100vh - 194px);
+            overflow: auto;
+        }
+
+        .panel-section {
+            padding: 13px 14px;
+            border-bottom: 1px solid var(--line);
+        }
+
+        .panel-section:last-child {
+            border-bottom: 0;
+        }
+
+        .panel-title {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            margin-bottom: 10px;
+            color: #ffffff;
+            font-size: 13px;
+            font-weight: 780;
+            text-transform: uppercase;
+        }
+
+        .selected-name {
+            color: var(--yellow);
+            text-transform: none;
+            font-size: 13px;
+            font-weight: 760;
+        }
+
+        .stat-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 8px;
+        }
+
+        .stat-card {
+            min-width: 0;
+            border: 1px solid var(--line);
+            border-radius: 6px;
+            background: rgba(0, 0, 0, 0.24);
+            padding: 8px;
+        }
+
+        .stat-card span {
+            display: block;
+            color: var(--dim);
+            font-size: 10px;
+            font-weight: 760;
+            text-transform: uppercase;
+        }
+
+        .stat-card strong {
+            display: block;
+            margin-top: 3px;
+            color: #ffffff;
+            font-size: 13px;
+            font-weight: 760;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .status-strip {
+            left: 14px;
+            bottom: 14px;
+            width: min(520px, calc(100vw - 28px));
+            min-height: 48px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px 12px;
+            color: var(--muted);
+            font-size: 12px;
+        }
+
+        .status-dot {
+            width: 9px;
+            height: 9px;
+            flex: 0 0 auto;
+            border-radius: 50%;
+            background: var(--green);
+            box-shadow: 0 0 12px var(--green);
+        }
+
+        @media (max-width: 1120px) {
+            .topbar {
+                grid-template-columns: 1fr;
+                align-items: stretch;
+            }
+
+            .tools,
+            .control-stack {
+                justify-content: flex-start;
+            }
+
+            .inspector {
+                top: auto;
+                right: 14px;
+                bottom: 76px;
+                max-height: 31vh;
+            }
+        }
+
+        @media (max-width: 640px) {
+            .topbar {
+                top: 8px;
+                left: 8px;
+                right: 8px;
+                padding: 9px;
+                gap: 8px;
+            }
+
+            h1 {
+                font-size: 17px;
+            }
+
+            .speed-pill {
+                font-size: 11px;
+            }
+
+            .tool-btn,
+            .control-btn {
+                min-height: 31px;
+                padding: 6px 8px;
+                font-size: 11px;
+            }
+
+            .control-group {
+                grid-template-columns: 1fr;
+                gap: 4px;
+                padding: 6px 8px;
+            }
+
+            .control-group input {
+                width: 100%;
+            }
+
+            .inspector {
+                left: 8px;
+                right: 8px;
+                bottom: 62px;
+                width: auto;
+                max-height: 28vh;
+            }
+
+            .status-strip {
+                left: 8px;
+                right: 8px;
+                bottom: 8px;
+                width: auto;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div id="app">
+        <canvas id="board" aria-label="Semiconductor and HVDC demo workspace"></canvas>
+
+        <header class="topbar">
+            <div>
+                <h1>Semiconductor HVDC Demos</h1>
+                <div class="speed-pill" id="speedPill">Animated behavior</div>
+            </div>
+            <nav class="tools" aria-label="Demo views" id="modeButtons"></nav>
+            <div class="control-stack">
+                <button class="control-btn" type="button" id="playBtn">Pause</button>
+                <button class="control-btn" type="button" data-speed="0.5">0.5x</button>
+                <button class="control-btn active" type="button" data-speed="1">1x</button>
+                <button class="control-btn" type="button" data-speed="2">2x</button>
+                <div class="control-group">
+                    <span id="controlLabel">Gate angle</span>
+                    <input id="controlRange" type="range" min="0" max="150" step="1" value="35">
+                    <span id="controlValue">35 deg</span>
+                </div>
+                <div class="control-group hidden" id="secondaryControlGroup">
+                    <span id="secondaryControlLabel">Submodules</span>
+                    <input id="secondaryControlRange" type="range" min="4" max="36" step="1" value="12">
+                    <span id="secondaryControlValue">12</span>
+                </div>
+            </div>
+        </header>
+
+        <aside class="inspector" aria-label="Live values">
+            <section class="panel-section">
+                <div class="panel-title">View <span class="selected-name" id="modeName">Devices</span></div>
+                <div id="statsPanel" class="stat-grid"></div>
+            </section>
+        </aside>
+
+        <div class="status-strip" id="statusStrip">
+            <span class="status-dot"></span>
+            <span id="statusText">All three devices use the same input waveform.</span>
+        </div>
+    </div>
+
+    <script>
+        (() => {
+            "use strict";
+
+            const TAU = Math.PI * 2;
+            const YELLOW = "#FFFF00";
+            const RED = "#ff4a4a";
+            const WHITE = "#ffffff";
+            const GREEN = "#65e59c";
+            const BLUE = "#62b7ff";
+            const ORANGE = "#ffad42";
+            const BACKGROUND = "#171717";
+            const INPUT_COLOR = BLUE;
+            const OUTPUT_COLOR = GREEN;
+            const RAW_DC_COLOR = ORANGE;
+            const FILTERED_DC_COLOR = YELLOW;
+
+            const canvas = document.getElementById("board");
+            const ctx = canvas.getContext("2d");
+            const modeButtons = document.getElementById("modeButtons");
+            const playBtn = document.getElementById("playBtn");
+            const speedButtons = Array.from(document.querySelectorAll("[data-speed]"));
+            const controlRange = document.getElementById("controlRange");
+            const controlLabel = document.getElementById("controlLabel");
+            const controlValue = document.getElementById("controlValue");
+            const secondaryControlGroup = document.getElementById("secondaryControlGroup");
+            const secondaryControlRange = document.getElementById("secondaryControlRange");
+            const secondaryControlLabel = document.getElementById("secondaryControlLabel");
+            const secondaryControlValue = document.getElementById("secondaryControlValue");
+            const modeName = document.getElementById("modeName");
+            const statsPanel = document.getElementById("statsPanel");
+            const statusText = document.getElementById("statusText");
+
+            const modes = [
+                { id: "devices", label: "Devices" },
+                { id: "lccRectifier", label: "LCC Rectifier" },
+                { id: "lccInverter", label: "LCC Inverter" },
+                { id: "lccLink", label: "LCC Link" },
+                { id: "vscRectifier", label: "VSC Rectifier" },
+                { id: "vscInverter", label: "VSC Inverter" },
+                { id: "vscLink", label: "VSC Link" },
+                { id: "mmcRectifier", label: "MMC Rectifier" },
+                { id: "mmcInverter", label: "MMC Inverter" }
+            ];
+
+            const controls = {
+                devices: { label: "Gate angle", min: 0, max: 150, step: 1, value: 35, suffix: " deg", status: "Input and output graphs show each device chain." },
+                lccRectifier: { label: "Firing angle", min: 5, max: 70, step: 1, value: 18, suffix: " deg", status: "AC input, raw DC, and filtered DC are graphed inline." },
+                lccInverter: { label: "Extinction", min: 12, max: 45, step: 1, value: 22, suffix: " deg", status: "Filtered DC input and AC output are graphed inline." },
+                lccLink: { label: "Power order", min: 25, max: 100, step: 1, value: 72, suffix: "%", status: "LCC graphs show AC input, raw DC, filtered DC, and AC output." },
+                vscRectifier: { label: "Power order", min: 20, max: 100, step: 1, value: 72, suffix: "%", status: "VSC graphs show AC input, PWM/raw DC, and filtered DC." },
+                vscInverter: { label: "Power order", min: 20, max: 100, step: 1, value: 72, suffix: "%", status: "VSC graphs show filtered DC input and AC output." },
+                vscLink: { label: "Power order", min: 25, max: 100, step: 1, value: 72, suffix: "%", status: "VSC graphs show AC input, filtered DC bus, and AC output." },
+                mmcRectifier: { label: "Modulation", min: 35, max: 98, step: 1, value: 78, suffix: "%", status: "MMC rectifier uses many submodules to make a fine stepped waveform.", secondary: { label: "Submodules", min: 4, max: 120, step: 1, value: 24, suffix: "/arm" } },
+                mmcInverter: { label: "Modulation", min: 35, max: 98, step: 1, value: 78, suffix: "%", status: "MMC inverter smooths by adding more submodule voltage steps.", secondary: { label: "Submodules", min: 4, max: 120, step: 1, value: 24, suffix: "/arm" } }
+            };
+
+            let mode = "devices";
+            let playing = true;
+            let speed = 1;
+            let time = 0;
+            let lastStamp = 0;
+            let lastDrawStamp = 0;
+            let control = controls.devices.value;
+            let secondaryControl = 12;
+            let selectedProbeId = null;
+            let probeHits = [];
+
+            init();
+
+            function init() {
+                modes.forEach((item) => {
+                    const button = document.createElement("button");
+                    button.className = "tool-btn";
+                    button.type = "button";
+                    button.dataset.mode = item.id;
+                    button.textContent = item.label;
+                    button.addEventListener("click", () => setMode(item.id));
+                    modeButtons.append(button);
+                });
+
+                playBtn.addEventListener("click", () => {
+                    playing = !playing;
+                    playBtn.textContent = playing ? "Pause" : "Run";
+                });
+
+                speedButtons.forEach((button) => {
+                    button.addEventListener("click", () => {
+                        speed = Number(button.dataset.speed) || 1;
+                        speedButtons.forEach((item) => item.classList.toggle("active", item === button));
+                    });
+                });
+
+                controlRange.addEventListener("input", () => {
+                    control = Number(controlRange.value);
+                    updateControlText();
+                    draw();
+                });
+
+                secondaryControlRange.addEventListener("input", () => {
+                    secondaryControl = Number(secondaryControlRange.value);
+                    updateControlText();
+                    draw();
+                });
+
+                canvas.addEventListener("pointerdown", onCanvasPointerDown);
+                window.addEventListener("resize", resizeCanvas);
+                resizeCanvas();
+                setMode("devices");
+                requestAnimationFrame(animate);
+            }
+
+            function setMode(nextMode) {
+                mode = nextMode;
+                const config = controls[mode];
+                controlRange.min = String(config.min);
+                controlRange.max = String(config.max);
+                controlRange.step = String(config.step);
+                controlRange.value = String(config.value);
+                control = config.value;
+                if (config.secondary) {
+                    secondaryControlGroup.classList.remove("hidden");
+                    secondaryControlLabel.textContent = config.secondary.label;
+                    secondaryControlRange.min = String(config.secondary.min);
+                    secondaryControlRange.max = String(config.secondary.max);
+                    secondaryControlRange.step = String(config.secondary.step);
+                    secondaryControlRange.value = String(config.secondary.value);
+                    secondaryControl = config.secondary.value;
+                } else {
+                    secondaryControlGroup.classList.add("hidden");
+                }
+                selectedProbeId = null;
+                controlLabel.textContent = config.label;
+                statusText.textContent = config.status;
+                modeName.textContent = modes.find((item) => item.id === mode).label;
+                Array.from(modeButtons.children).forEach((button) => button.classList.toggle("active", button.dataset.mode === mode));
+                updateControlText();
+                draw();
+            }
+
+            function updateControlText() {
+                const suffix = controls[mode].suffix;
+                controlValue.textContent = `${Math.round(control)}${suffix}`;
+                const secondary = controls[mode].secondary;
+                if (secondary) secondaryControlValue.textContent = `${Math.round(secondaryControl)}${secondary.suffix || ""}`;
+            }
+
+            function animate(stamp) {
+                requestAnimationFrame(animate);
+                const dt = lastStamp ? Math.min((stamp - lastStamp) / 1000, 0.05) : 0;
+                lastStamp = stamp;
+                if (playing) time += dt * speed;
+                if (stamp - lastDrawStamp < 33) return;
+                lastDrawStamp = stamp;
+                draw();
+            }
+
+            function resizeCanvas() {
+                const dpr = Math.min(window.devicePixelRatio || 1, 2);
+                const rect = canvas.getBoundingClientRect();
+                canvas.width = Math.max(320, Math.floor(rect.width * dpr));
+                canvas.height = Math.max(240, Math.floor(rect.height * dpr));
+                ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            }
+
+            function onCanvasPointerDown(event) {
+                const rect = canvas.getBoundingClientRect();
+                const point = { x: event.clientX - rect.left, y: event.clientY - rect.top };
+                const hit = probeHits
+                    .slice()
+                    .reverse()
+                    .find((probe) => Math.hypot(probe.x - point.x, probe.y - point.y) <= probe.r + 5);
+                if (!hit) return;
+                selectedProbeId = hit.id;
+                statusText.textContent = `${hit.label} probe selected.`;
+                draw();
+            }
+
+            function draw() {
+                const dpr = Math.min(window.devicePixelRatio || 1, 2);
+                const w = canvas.width / dpr;
+                const h = canvas.height / dpr;
+                ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+                ctx.fillStyle = BACKGROUND;
+                ctx.fillRect(0, 0, w, h);
+                drawGrid(w, h);
+                probeHits = [];
+
+                const area = sceneArea(w, h);
+                if (mode === "devices") drawDeviceDemo(area);
+                else if (mode === "lccRectifier") drawLccStation(area, "rectifier");
+                else if (mode === "lccInverter") drawLccStation(area, "inverter");
+                else if (mode === "lccLink") drawLccLink(area);
+                else if (mode === "vscRectifier") drawVscStation(area, "rectifier");
+                else if (mode === "vscInverter") drawVscStation(area, "inverter");
+                else if (mode === "vscLink") drawVscLink(area);
+                else if (mode === "mmcRectifier") drawMmcDemo(area, "rectifier");
+                else if (mode === "mmcInverter") drawMmcDemo(area, "inverter");
+            }
+
+            function sceneArea(w, h) {
+                const topbar = document.querySelector(".topbar").getBoundingClientRect();
+                const narrow = w < 1120;
+                const top = Math.max(124, topbar.bottom + 18);
+                const right = narrow ? 28 : 358;
+                const bottom = narrow ? 200 : 86;
+                return {
+                    x: 28,
+                    y: top,
+                    w: Math.max(360, w - 28 - right),
+                    h: Math.max(260, h - top - bottom)
+                };
+            }
+
+            function drawGrid(w, h) {
+                // Intentionally blank: the workspace background is a solid #171717.
+            }
+
+            function drawDeviceDemo(area) {
+                const phase = cyclePhase();
+                const vin = Math.sin(phase) * 170;
+                const angle = degToRad(control);
+                const p = wrap(phase);
+                const diodeOn = vin > 0.7;
+                const igbtGate = inWindow(p, angle, degToRad(92));
+                const igbtForward = igbtGate && vin > 0;
+                const thyristorOn = p >= angle && p <= Math.PI;
+                const pwmDuty = clamp(0.55 + control / 250, 0.45, 0.95);
+                const pwmOn = deviceSinePwmState(p, pwmDuty);
+                const diodeCurrent = diodeOn ? Math.max(0, (vin - 0.7) / 80) : 0;
+                const igbtCurrent = igbtForward ? Math.max(0, vin / 80) : 0;
+                const thyristorCurrent = thyristorOn ? Math.max(0, (vin - 1.4) / 75) : 0;
+                const pwmCurrent = pwmOn ? 1.7 : 0;
+                const pwmWireCurrent = (sampleTime) => {
+                    const samplePhase = sampleTime * TAU * 0.34;
+                    return deviceSinePwmState(samplePhase, pwmDuty) ? 1.7 : 0;
+                };
+
+                const lanes = [
+                    { name: "DIODE", state: diodeOn ? "FORWARD" : "BLOCK", current: diodeCurrent, wireCurrent: diodeCurrent, device: "diode", inputType: "deviceInput", outputType: "deviceOutput", color: diodeOn ? YELLOW : "rgba(255,255,255,0.42)", on: diodeOn },
+                    { name: "THYRISTOR", state: thyristorOn ? "LATCHED" : p < angle ? "WAIT" : "RESET", current: thyristorCurrent, wireCurrent: thyristorCurrent, device: "thyristor", inputType: "deviceInput", outputType: "deviceOutput", color: thyristorOn ? ORANGE : "rgba(255,255,255,0.42)", on: thyristorOn },
+                    { name: "IGBT", state: igbtForward ? "GATE ON" : igbtGate ? "REV BLOCK" : "GATE OFF", current: igbtCurrent, wireCurrent: igbtCurrent, device: "igbt", inputType: "deviceInput", outputType: "deviceOutput", color: igbtForward ? BLUE : "rgba(255,255,255,0.42)", on: igbtForward },
+                    { name: "IGBT PWM", state: pwmOn ? "PULSE ON" : "PULSE OFF", current: pwmCurrent, wireCurrent: pwmWireCurrent, device: "igbt", inputType: "deviceDcInput", outputType: "igbtPwmOutput", color: pwmOn ? BLUE : "rgba(255,255,255,0.42)", on: pwmOn, duty: pwmDuty }
+                ];
+
+                const laneH = area.h / 4;
+                const x0 = area.x + 48;
+                const xDevice = area.x + area.w * 0.38;
+                const xLoad = area.x + area.w * 0.64;
+                const staticScopeW = Math.min(300, Math.max(230, area.w * 0.23));
+                const staticScopeH = Math.min(142, Math.max(104, laneH * 0.82));
+                const canvasW = canvas.width / Math.min(window.devicePixelRatio || 1, 2);
+                const staticScopeX = Math.min(canvasW - staticScopeW - 22, area.x + area.w - staticScopeW - 210);
+
+                lanes.forEach((lane, index) => {
+                    const y = area.y + laneH * (index + 0.5);
+                    const mag = Math.min(1.7, Math.abs(lane.current));
+                    const laneId = lane.name.toLowerCase().replace(/\s+/g, "-");
+                    drawInlineGraph(
+                        `devices-${laneId}-in`,
+                        { x: Math.max(area.x + 16, xDevice - 286), y },
+                        { x: xDevice - 72, y },
+                        makeSignal(`${lane.name} IN`, lane.inputType, { field: "v", unit: "V", accent: INPUT_COLOR }),
+                        { w: 136, h: 54, current: lane.wireCurrent, wireColor: BLUE }
+                    );
+                    drawDeviceSymbol(lane.device, xDevice, y, lane.current, lane.on);
+                    if (lane.outputType === "igbtPwmOutput") {
+                        const pwmLoadX = Math.min(area.x + area.w - 40, xDevice + 560);
+                        const filterX = xDevice + (pwmLoadX - xDevice) * 0.58;
+                        const filterIn = { x: filterX - 34, y };
+                        const filterOut = { x: filterX + 34, y };
+                        const rawSignal = makeSignal("PWM RAW", lane.outputType, { duty: lane.duty || pwmDuty, field: "v", unit: "V", accent: RAW_DC_COLOR, centerZero: true, signOnly: true });
+                        const staticRawSignal = makeSignal("PWM RAW", lane.outputType, { duty: lane.duty || pwmDuty, field: "v", unit: "V", accent: RAW_DC_COLOR, centerZero: true, signOnly: true, phaseWindow: true, phaseStart: 0, phaseSpan: Math.PI });
+                        const rawW = staticScopeW;
+                        const rawH = staticScopeH;
+                        const rawX = staticScopeX;
+                        const rawY = clamp(y - rawH * 0.96, area.y + 10, area.y + area.h - rawH - 10);
+                        const smallRaw = drawInlineGraph(
+                            `devices-${laneId}-raw-small`,
+                            { x: xDevice + 74, y },
+                            filterIn,
+                            rawSignal,
+                            { w: 136, h: 54, current: lane.wireCurrent, wireColor: lane.color }
+                        );
+                        drawStaticScope(`devices-${laneId}-raw`, smallRaw, staticRawSignal, rawX, rawY, rawW, rawH, RAW_DC_COLOR);
+                        drawPhaseReactor(filterX, y, lane.current, 1.15, YELLOW, "L");
+                        const filteredSignal = makeSignal("PWM FILT", "igbtPwmFiltered", { duty: lane.duty || pwmDuty, field: "v", unit: "V", accent: FILTERED_DC_COLOR, centerZero: true, signOnly: true });
+                        const smallFiltered = drawInlineGraph(
+                            `devices-${laneId}-filtered`,
+                            filterOut,
+                            { x: pwmLoadX - 58, y },
+                            filteredSignal,
+                            { w: 118, h: 58, current: smoothDevicePwmCurrent(p, lane.duty || pwmDuty), wireColor: FILTERED_DC_COLOR }
+                        );
+                        const filtY = clamp(y + staticScopeH * 0.18, area.y + 10, area.y + area.h - staticScopeH - 10);
+                        drawStaticScope(
+                            `devices-${laneId}-filtered-static`,
+                            smallFiltered,
+                            makeSignal("PWM FILT", "igbtPwmFiltered", { duty: lane.duty || pwmDuty, field: "v", unit: "V", accent: FILTERED_DC_COLOR, centerZero: true, signOnly: true, phaseWindow: true, phaseStart: 0, phaseSpan: Math.PI }),
+                            staticScopeX,
+                            filtY,
+                            staticScopeW,
+                            staticScopeH,
+                            FILTERED_DC_COLOR
+                        );
+                        drawLoad(pwmLoadX, y, smoothDevicePwmCurrent(p, lane.duty || pwmDuty));
+                        drawWire([{ x: pwmLoadX + 62, y }, { x: pwmLoadX + 62, y: y + laneH * 0.28 }, { x: x0 - 35, y: y + laneH * 0.28 }, { x: x0 - 35, y }], Math.min(1.7, smoothDevicePwmCurrent(p, lane.duty || pwmDuty)) * 0.45, "rgba(255,255,255,0.34)");
+                    } else {
+                        const outSignal = makeSignal(`${lane.name} OUT`, lane.outputType, { device: lane.device, angle, duty: lane.duty || pwmDuty, field: "v", unit: "V", accent: OUTPUT_COLOR });
+                        const smallOut = drawInlineGraph(
+                            `devices-${laneId}-out`,
+                            { x: xDevice + 74, y },
+                            { x: xLoad - 58, y },
+                            outSignal,
+                            { w: 136, h: 54, current: lane.wireCurrent, wireColor: lane.color }
+                        );
+                        const staticW = staticScopeW;
+                        const staticH = staticScopeH;
+                        const staticX = staticScopeX;
+                        const staticY = clamp(y - staticH / 2, area.y + 10, area.y + area.h - staticH - 10);
+                        drawStaticScope(
+                            `devices-${laneId}-static`,
+                            smallOut,
+                            makeSignal(`${lane.name} OUT`, lane.outputType, { device: lane.device, angle, duty: lane.duty || pwmDuty, field: "v", unit: "V", accent: OUTPUT_COLOR, phaseWindow: true, phaseStart: 0, phaseSpan: TAU }),
+                            staticX,
+                            staticY,
+                            staticW,
+                            staticH,
+                            OUTPUT_COLOR
+                        );
+                        drawLoad(xLoad, y, lane.current);
+                        drawWire([{ x: xLoad + 62, y }, { x: xLoad + 62, y: y + laneH * 0.28 }, { x: x0 - 35, y: y + laneH * 0.28 }, { x: x0 - 35, y }], mag * 0.45, "rgba(255,255,255,0.34)");
+                    }
+                    tag(lane.name, xDevice, y - 57, lane.color);
+                    tag(lane.state, lane.outputType === "igbtPwmOutput" ? Math.min(area.x + area.w - 40, xDevice + 560) : xLoad, y - 57, lane.current ? GREEN : RED);
+                });
+
+                setStats([
+                    ["Vin", fmtV(vin)],
+                    ["Angle", `${Math.round(control)} deg`],
+                    ["Diode", lanes[0].state],
+                    ["Thyristor", lanes[1].state],
+                    ["IGBT", lanes[2].state],
+                    ["PWM", `${Math.round(pwmDuty * 100)}%`]
+                ]);
+            }
+
+            function deviceOutput(device, phase, angle) {
+                const v = Math.sin(phase);
+                if (device === "diode") return Math.max(0, v);
+                if (device === "igbt") return inWindow(phase, angle, degToRad(92)) ? Math.max(0, v) : 0;
+                return phase >= angle && phase <= Math.PI ? Math.max(0, v) : 0;
+            }
+
+            function bridgePorts(x, y, scale) {
+                return {
+                    ac: [-46, 0, 46].map((dy) => ({ x: x - 166 * scale, y: y + dy * scale })),
+                    dcPlus: { x: x + 168 * scale, y: y - 78 * scale },
+                    dcMinus: { x: x + 168 * scale, y: y + 78 * scale },
+                    left: x - 166 * scale,
+                    right: x + 168 * scale,
+                    plusY: y - 78 * scale,
+                    minusY: y + 78 * scale
+                };
+            }
+
+            function phaseOffset(index) {
+                return [0, -TAU / 3, TAU / 3][index] || 0;
+            }
+
+            function lccPhaseCurrents(pair, current, direction = 1) {
+                const topLabels = ["T1", "T3", "T5"];
+                const bottomLabels = ["T4", "T6", "T2"];
+                return topLabels.map((top, index) => {
+                    if (pair.includes(top)) return current * direction;
+                    if (pair.includes(bottomLabels[index])) return -current * direction;
+                    return 0;
+                });
+            }
+
+            function lccValveVoltageSample(phase, alpha = 0, scale = 1) {
+                const p = wrap(phase - alpha);
+                const phaseVoltages = [
+                    Math.sin(p),
+                    Math.sin(p - TAU / 3),
+                    Math.sin(p + TAU / 3)
+                ];
+                const envelope = (Math.max(...phaseVoltages) - Math.min(...phaseVoltages)) / Math.sqrt(3);
+                return scale * envelope;
+            }
+
+            function lccLineVoltageSegment(phase, index) {
+                const phaseVoltages = [
+                    Math.sin(phase),
+                    Math.sin(phase - TAU / 3),
+                    Math.sin(phase + TAU / 3)
+                ];
+                const topIndex = [0, 0, 1, 1, 2, 2][index % 6];
+                const bottomIndex = [1, 2, 2, 0, 0, 1][index % 6];
+                return (phaseVoltages[topIndex] - phaseVoltages[bottomIndex]) / Math.sqrt(3);
+            }
+
+            function smoothStep(value) {
+                const t = clamp(value, 0, 1);
+                return t * t * (3 - 2 * t);
+            }
+
+            function vscPhaseCurrents(states, current, direction = 1) {
+                return states.phaseCurrent.map((value) => value * current * direction);
+            }
+
+            function drawAcPhasePlotStack(prefix, x1, x2, cy, spacing, currents, signalType, options = {}) {
+                const names = ["A", "B", "C"];
+                const w = options.w || 108;
+                const h = options.h || 42;
+                names.forEach((name, index) => {
+                    const y = cy + [-spacing, 0, spacing][index];
+                    const signal = makeSignal(`${name} ${options.labelSuffix || "I"}`, signalType, {
+                        field: options.field || "i",
+                        unit: options.unit || "kA",
+                        vUnit: "kV",
+                        iUnit: "kA",
+                        phaseIndex: index,
+                        phase: phaseOffset(index) + (options.phase || 0),
+                        alpha: options.alpha || 0,
+                        direction: options.direction || 1,
+                        modulation: options.modulation,
+                        vAmp: options.vAmp || 320,
+                        iAmp: options.iAmp || Math.max(0.1, Math.abs(currents[index] || 0)),
+                        phaseShift: options.phaseShift,
+                        accent: options.accent || INPUT_COLOR
+                    });
+                    drawInlineGraph(`${prefix}-${name.toLowerCase()}`, { x: x1, y }, { x: x2, y }, signal, {
+                        w,
+                        h,
+                        current: currents[index] || 0,
+                        wireColor: options.wireColor || BLUE,
+                        dotColor: options.dotColor
+                    });
+                });
+            }
+
+            function drawAcPhaseCharts(prefix, starts, ends, current, labelSuffix, accent, options = {}) {
+                const names = ["A", "B", "C"];
+                starts.forEach((start, index) => {
+                    const end = ends[index];
+                    const signal = makeSignal(`${names[index]} ${labelSuffix}`, options.signalType || "ac", {
+                        field: options.field || "v",
+                        unit: options.unit || "kV",
+                        vUnit: "kV",
+                        iUnit: "kA",
+                        vAmp: options.vAmp || 320,
+                        iAmp: options.iAmp || current,
+                        direction: options.direction || 1,
+                        phase: phaseOffset(index) + (options.phase || 0),
+                        phaseShift: options.phaseShift,
+                        accent
+                    });
+                    drawInlineGraph(`${prefix}-${names[index].toLowerCase()}`, start, end, signal, {
+                        w: options.w || 108,
+                        h: options.h || 42,
+                        x: Array.isArray(options.x) ? options.x[index] : options.x,
+                        current: options.current === undefined ? current : options.current,
+                        wireColor: options.wireColor || YELLOW
+                    });
+                });
+            }
+
+            function drawAcReactorPhases(starts, ends, currents, scale = 1, color = BLUE) {
+                starts.forEach((start, index) => {
+                    const end = ends[index];
+                    const current = currents[index] || 0;
+                    const midX = start.x + (end.x - start.x) * 0.45;
+                    drawWire([start, { x: midX - 24 * scale, y: start.y }], current, color);
+                    drawPhaseReactor(midX, start.y, current, scale, color, `L${["A", "B", "C"][index]}`);
+                    drawWire([{ x: midX + 24 * scale, y: start.y }, end], current, color);
+                });
+            }
+
+            function drawPhaseReactor(x, y, current, scale = 1, color = BLUE, text = "L") {
+                ctx.save();
+                ctx.translate(x, y);
+                ctx.scale(scale, scale);
+                ctx.strokeStyle = color;
+                ctx.lineWidth = 2.5;
+                ctx.shadowColor = color;
+                ctx.shadowBlur = Math.abs(current) > 0.02 ? 7 : 0;
+                ctx.beginPath();
+                ctx.moveTo(-24, 0);
+                ctx.lineTo(-14, 0);
+                for (let i = 0; i < 4; i++) ctx.arc(-8 + i * 8, 0, 4, Math.PI, 0, false);
+                ctx.lineTo(24, 0);
+                ctx.stroke();
+                ctx.shadowBlur = 0;
+                small(text, 0, -16, WHITE, 9);
+                ctx.restore();
+            }
+
+            function drawVscAcFilterPhases(prefix, starts, ends, currents, modulation, direction, scale = 1) {
+                const names = ["A", "B", "C"];
+                starts.forEach((start, index) => {
+                    const end = ends[index];
+                    const y = start.y;
+                    const current = currents[index] || 0;
+                    const span = end.x - start.x;
+                    const reactorX = start.x + span * 0.52;
+                    const filterSignal = makeSignal(`${names[index]} FILT V`, "vscFilterPhase", {
+                        field: "v",
+                        unit: "kV",
+                        vUnit: "kV",
+                        iUnit: "kA",
+                        phase: phaseOffset(index),
+                        modulation,
+                        direction,
+                        vAmp: 320,
+                        iAmp: Math.max(0.1, Math.abs(current)),
+                        ripple: 0.025,
+                        accent: OUTPUT_COLOR
+                    });
+                    const pwmSignal = makeSignal(`${names[index]} LEG V`, "vscPwmPhase", {
+                        field: "v",
+                        unit: "kV",
+                        vUnit: "kV",
+                        iUnit: "kA",
+                        phase: phaseOffset(index),
+                        modulation,
+                        direction,
+                        vAmp: 320,
+                        iAmp: Math.max(0.1, Math.abs(current)),
+                        accent: RAW_DC_COLOR,
+                        centerZero: true,
+                        signOnly: true
+                    });
+                    drawInlineGraph(`${prefix}-${names[index].toLowerCase()}-filtered`, start, { x: reactorX - 28 * scale, y }, filterSignal, {
+                        w: 76,
+                        h: 38,
+                        current,
+                        wireColor: BLUE
+                    });
+                    drawPhaseReactor(reactorX, y, current, scale, BLUE, "L");
+                    drawInlineGraph(`${prefix}-${names[index].toLowerCase()}-pwm`, { x: reactorX + 28 * scale, y }, end, pwmSignal, {
+                        w: 76,
+                        h: 38,
+                        current,
+                        wireColor: BLUE
+                    });
+                });
+            }
+
+            function drawDcFilterLine(prefix, start, end, filterX, signalType, vBase, current, options = {}) {
+                const forward = end.x >= start.x;
+                const half = options.filterHalf || 34;
+                const w = options.w || 112;
+                const h = options.h || 50;
+                const rawGap = options.rawGap || 60;
+                const filteredGap = options.filteredGap || 60;
+                const rawX = options.rawX === undefined ? (forward ? filterX - w - rawGap : filterX + rawGap) : options.rawX;
+                const filteredX = options.filteredX === undefined ? (forward ? filterX + filteredGap : filterX - w - filteredGap) : options.filteredX;
+                const field = options.field || "v";
+                const unit = field === "i" ? "kA" : "kV";
+                const rawSignal = makeSignal(options.rawLabel || (field === "i" ? "RAW I" : "RAW V"), options.rawType || signalType, {
+                    field,
+                    unit,
+                    vUnit: "kV",
+                    iUnit: "kA",
+                    vBase,
+                    vAmp: options.vAmp || vBase,
+                    iBase: current,
+                    direction: options.signalDirection || options.direction || 1,
+                    polarity: options.polarity || 1,
+                    ripple: options.rawRipple,
+                    iRipple: options.rawIRipple,
+                    alpha: options.alpha || 0,
+                    accent: RAW_DC_COLOR,
+                    centerZero: options.centerZero || false,
+                    signOnly: options.signOnly || false
+                });
+                const filteredSignal = makeSignal(options.filteredLabel || (field === "i" ? "FILTER I" : "FILTER V"), options.filteredType || signalType, {
+                    field,
+                    unit,
+                    vUnit: "kV",
+                    iUnit: "kA",
+                    vBase: vBase * (options.filteredScale || 0.99),
+                    vAmp: options.vAmp || vBase * (options.filteredScale || 0.99),
+                    iBase: current,
+                    direction: options.signalDirection || options.direction || 1,
+                    polarity: options.polarity || 1,
+                    ripple: options.filteredRipple,
+                    iRipple: options.filteredIRipple,
+                    alpha: options.alpha || 0,
+                    accent: FILTERED_DC_COLOR,
+                    centerZero: options.centerZero || false,
+                    signOnly: options.signOnly || false
+                });
+                const filterIn = { x: filterX + (forward ? -half : half), y: start.y };
+                const filterOut = { x: filterX + (forward ? half : -half), y: start.y };
+                drawInlineGraph(`${prefix}-raw`, start, filterIn, rawSignal, { w, h, x: rawX, current, wireColor: options.wireColor || YELLOW });
+                drawInlineGraph(`${prefix}-filtered`, filterOut, end, filteredSignal, { w, h, x: filteredX, current, wireColor: options.wireColor || YELLOW });
+            }
+
+            function drawDcFilterPair(prefix, plusStart, plusEnd, minusStart, minusEnd, filterX, signalType, vBase, current, options = {}) {
+                const scale = options.scale || 1;
+                const kind = options.kind || "reactor";
+                const half = kind === "cap" ? 40 * scale : 34 * scale;
+                const common = {
+                    filterHalf: half,
+                    w: options.w || 112,
+                    h: options.h || 50,
+                    rawGap: options.rawGap || 58 * scale,
+                    filteredGap: options.filteredGap || 58 * scale,
+                    rawRipple: options.rawRipple,
+                    filteredRipple: options.filteredRipple,
+                    rawIRipple: options.rawIRipple,
+                    filteredIRipple: options.filteredIRipple,
+                    rawType: options.rawType,
+                    filteredType: options.filteredType,
+                    rawLabel: options.rawLabel,
+                    filteredLabel: options.filteredLabel,
+                    alpha: options.alpha,
+                    direction: options.direction,
+                    filteredScale: options.filteredScale,
+                    wireColor: options.wireColor || YELLOW,
+                    centerZero: true,
+                    signOnly: true
+                };
+                const plusPolarity = options.plusPolarity === undefined ? 1 : options.plusPolarity;
+                const minusPolarity = options.minusPolarity === undefined ? -1 : options.minusPolarity;
+                const plusLabel = options.plusLabel || "DC +";
+                const minusLabel = options.minusLabel || "DC -";
+                if (options.physicalPair) {
+                    const plusCurrent = options.plusCurrent === undefined ? current : options.plusCurrent;
+                    const minusCurrent = options.minusCurrent === undefined ? -current : options.minusCurrent;
+                    drawDcFilterLine(`${prefix}-plus`, plusStart, plusEnd, filterX, signalType, vBase, plusCurrent, { ...common, field: "v", polarity: plusPolarity, rawLabel: options.rawLabel || "RAW +", filteredLabel: options.filteredLabel || "FILTER +" });
+                    if (options.returnPlots === false) {
+                        drawWire([minusStart, minusEnd], minusCurrent, options.wireColor || YELLOW);
+                    } else {
+                        drawDcFilterLine(`${prefix}-minus`, minusStart, minusEnd, filterX, signalType, vBase, minusCurrent, { ...common, field: "v", polarity: minusPolarity, rawLabel: "RAW -", filteredLabel: "FILTER -" });
+                    }
+                    if (kind === "cap") {
+                        drawDcCap(filterX, (plusStart.y + minusStart.y) / 2, current, scale);
+                    } else {
+                        drawReactor(filterX, plusStart.y, current, scale);
+                    }
+                    small("FILTER", filterX, plusStart.y - 32 * scale, WHITE, 9);
+                    label(plusLabel, (plusStart.x + plusEnd.x) / 2, plusStart.y - 28, YELLOW);
+                    label(minusLabel, (minusStart.x + minusEnd.x) / 2, minusStart.y + 28, YELLOW);
+                    return;
+                }
+                drawDcFilterLine(`${prefix}-plus`, plusStart, plusEnd, filterX, signalType, vBase, current, { ...common, field: "v", polarity: plusPolarity, rawLabel: options.rawLabel || "RAW +", filteredLabel: options.filteredLabel || "FILTER +" });
+                if (options.returnPlots === false) {
+                    drawWire([minusStart, minusEnd], current, options.wireColor || YELLOW);
+                } else {
+                    drawDcFilterLine(`${prefix}-minus`, minusStart, minusEnd, filterX, signalType, vBase, current, { ...common, field: "v", polarity: minusPolarity, rawLabel: "RAW -", filteredLabel: "FILTER -" });
+                }
+                if (kind === "cap") {
+                    drawDcCap(filterX, (plusStart.y + minusStart.y) / 2, current, scale);
+                } else {
+                    drawReactor(filterX, plusStart.y, current, scale);
+                }
+                small("FILTER", filterX, plusStart.y - 32 * scale, WHITE, 9);
+                label(plusLabel, (plusStart.x + plusEnd.x) / 2, plusStart.y - 28, YELLOW);
+                label(minusLabel, (minusStart.x + minusEnd.x) / 2, minusStart.y + 28, YELLOW);
+            }
+
+            function drawLccStation(area, role) {
+                const isRectifier = role === "rectifier";
+                const phase = cyclePhase();
+                const alpha = isRectifier ? control : 180 - control;
+                const gamma = isRectifier ? 180 - alpha : control;
+                const pair = lccPair(phase + degToRad(alpha));
+                const vdc = 500 * Math.cos(degToRad(alpha));
+                const current = clamp(Math.abs(vdc) / 260, 0.25, 1.9);
+
+                const cx = area.x + area.w * 0.48;
+                const cy = area.y + area.h * 0.48;
+                const left = area.x + 70;
+                const right = area.x + area.w - 80;
+                const bridgeScale = Math.min(1.25, area.w / 760);
+                const ports = bridgePorts(cx, cy, bridgeScale);
+                const direction = isRectifier ? 1 : -1;
+                const phaseCurrents = lccPhaseCurrents(pair, current, 1);
+
+                drawAcPhasePlotStack(`${mode}-ac`, left - 36, left + 72, cy, 46 * bridgeScale, phaseCurrents, "ac", {
+                    labelSuffix: "V",
+                    field: "v",
+                    direction,
+                    iAmp: current,
+                    accent: isRectifier ? INPUT_COLOR : OUTPUT_COLOR,
+                    wireColor: BLUE
+                });
+                drawTransformer(left + 120, cy, current);
+                const txOut = [-46, 0, 46].map((dy) => ({ x: left + 166, y: cy + dy * bridgeScale }));
+                drawAcReactorPhases(txOut, ports.ac, phaseCurrents, bridgeScale, BLUE);
+                drawThyristorBridge(cx, cy, bridgeScale, pair, isRectifier ? "RECTIFIER" : "INVERTER", phaseCurrents, current, degToRad(alpha), { invertPolarity: !isRectifier });
+
+                const dcX = right - 72;
+                const filterX = ports.dcPlus.x + (dcX - ports.dcPlus.x) * 0.52;
+                if (isRectifier) {
+                    drawDcFilterPair(`${mode}-dc`, ports.dcPlus, { x: dcX, y: ports.dcPlus.y }, { x: dcX, y: ports.dcMinus.y }, ports.dcMinus, filterX, "lccDc", Math.abs(vdc), current * 0.9, { scale: bridgeScale, rawType: "lccValveVoltage", filteredType: "lccDc", rawLabel: "BRIDGE V", filteredLabel: "DC V", rawRipple: 0.22, filteredRipple: 0.025, rawIRipple: 0.01, filteredIRipple: 0.003, filteredScale: 0.98, returnPlots: false, alpha: degToRad(alpha), direction: 1 });
+                } else {
+                    drawDcFilterPair(`${mode}-dc`, ports.dcPlus, { x: dcX, y: ports.dcPlus.y }, { x: dcX, y: ports.dcMinus.y }, ports.dcMinus, filterX, "lccDc", Math.abs(vdc), current * 0.9, { scale: bridgeScale, rawType: "lccValveVoltage", filteredType: "lccDc", rawLabel: "BRIDGE V", filteredLabel: "DC V", rawRipple: 0.08, filteredRipple: 0.006, rawIRipple: 0.004, filteredIRipple: 0.002, filteredScale: 0.98, returnPlots: false, alpha: degToRad(alpha), direction: 1, plusPolarity: -1, minusPolarity: 1, plusLabel: "DC -", minusLabel: "DC +" });
+                }
+                tag(isRectifier ? `ALPHA ${Math.round(alpha)} deg` : `GAMMA ${Math.round(gamma)} deg`, cx, area.y + 24, isRectifier ? YELLOW : ORANGE);
+                tag(pair.join(" + "), cx, cy + 142, GREEN);
+
+                setStats([
+                    ["Station", isRectifier ? "Rectifier" : "Inverter"],
+                    ["Valves", pair.join(" + ")],
+                    [isRectifier ? "Alpha" : "Gamma", `${Math.round(isRectifier ? alpha : gamma)} deg`],
+                    ["DC V", `${isRectifier ? "" : "-"}${fmtKv(Math.abs(vdc))}`],
+                    ["DC I", fmtA(current * 0.9)],
+                    ["Device", "Thyristor"]
+                ]);
+            }
+
+            function drawLccLink(area) {
+                const order = control / 100;
+                const alpha = 18 + (1 - order) * 28;
+                const gamma = 20;
+                const current = 0.5 + order * 1.4;
+                const phase = cyclePhase();
+                const leftPair = lccPair(phase + degToRad(alpha));
+                const rightPair = lccPair(phase + Math.PI + degToRad(180 - gamma));
+
+                const cy = area.y + area.h * 0.47;
+                const leftGrid = area.x + 48;
+                const leftBridge = area.x + area.w * 0.35;
+                const rightBridge = area.x + area.w * 0.68;
+                const rightGrid = area.x + area.w - 52;
+                const scale = Math.min(0.72, area.w / 1375);
+
+                const leftPorts = bridgePorts(leftBridge, cy, scale);
+                const rightPorts = bridgePorts(rightBridge, cy, scale);
+                const leftPhaseCurrents = lccPhaseCurrents(leftPair, current, 1);
+                const rightBridgeCurrents = lccPhaseCurrents(rightPair, current, 1);
+                const rightLineCurrents = rightBridgeCurrents;
+
+                drawAcPhasePlotStack("lcc-link-ac-in", leftGrid - 20, leftGrid + 52, cy, 46 * scale, leftPhaseCurrents, "ac", {
+                    labelSuffix: "V",
+                    field: "v",
+                    direction: 1,
+                    iAmp: current,
+                    accent: INPUT_COLOR,
+                    w: 78,
+                    h: 40
+                });
+                drawTransformer(leftGrid + 86, cy, current);
+                const leftTxOut = [-46, 0, 46].map((dy) => ({ x: leftGrid + 132, y: cy + dy * scale }));
+                drawAcReactorPhases(leftTxOut, leftPorts.ac, leftPhaseCurrents, scale, BLUE);
+                drawThyristorBridge(leftBridge, cy, scale, leftPair, "RECTIFIER", leftPhaseCurrents, current, degToRad(alpha));
+                drawThyristorBridge(rightBridge, cy, scale, rightPair, "INVERTER", rightBridgeCurrents, current, Math.PI + degToRad(180 - gamma), { invertPolarity: true });
+                const rightTxIn = [-46, 0, 46].map((dy) => ({ x: rightGrid - 132, y: cy + dy * scale }));
+                drawAcReactorPhases(rightPorts.ac, rightTxIn, rightLineCurrents, scale, BLUE);
+                drawTransformer(rightGrid - 86, cy, current);
+                drawAcPhasePlotStack("lcc-link-ac-out", rightGrid - 52, rightGrid + 20, cy, 46 * scale, rightLineCurrents, "ac", {
+                    labelSuffix: "V",
+                    field: "v",
+                    phase: Math.PI,
+                    direction: 1,
+                    iAmp: current,
+                    accent: OUTPUT_COLOR,
+                    w: 78,
+                    h: 40
+                });
+
+                const plusY = leftPorts.plusY;
+                const minusY = leftPorts.minusY;
+                const topRailY = cy - 178 * scale;
+                const bottomRailY = cy + 178 * scale;
+                drawWire([leftPorts.dcPlus, { x: leftPorts.dcPlus.x, y: topRailY }], current, YELLOW);
+                drawWire([{ x: rightPorts.dcPlus.x, y: topRailY }, rightPorts.dcPlus], current, YELLOW);
+                drawWire([rightPorts.dcMinus, { x: rightPorts.dcMinus.x, y: bottomRailY }], current, YELLOW);
+                drawWire([{ x: leftPorts.dcMinus.x, y: bottomRailY }, leftPorts.dcMinus], current, YELLOW);
+                drawDcFilterPair(
+                    "lcc-link-dc",
+                    { x: leftPorts.dcPlus.x, y: topRailY },
+                    { x: rightPorts.dcPlus.x, y: topRailY },
+                    { x: rightPorts.dcMinus.x, y: bottomRailY },
+                    { x: leftPorts.dcMinus.x, y: bottomRailY },
+                    leftPorts.dcPlus.x + (rightPorts.dcPlus.x - leftPorts.dcPlus.x) * 0.42,
+                    "lccDc",
+                    500 * Math.cos(degToRad(alpha)),
+                    current,
+                    { scale, w: 84, h: 42, rawGap: 36 * scale, filteredGap: 36 * scale, rawType: "lccValveVoltage", filteredType: "lccDc", alpha: degToRad(alpha), direction: 1, rawRipple: 0.22, filteredRipple: 0.025, rawIRipple: 0.01, filteredIRipple: 0.003, filteredScale: 0.98, returnPlots: false }
+                );
+
+                setStats([
+                    ["System", "LCC"],
+                    ["Rectifier", leftPair.join(" + ")],
+                    ["Inverter", rightPair.join(" + ")],
+                    ["Alpha", `${Math.round(alpha)} deg`],
+                    ["Gamma", `${Math.round(gamma)} deg`],
+                    ["DC I", fmtA(current)]
+                ]);
+            }
+
+            function drawVscStation(area, role) {
+                const isRectifier = role === "rectifier";
+                const order = control / 100;
+                const phase = cyclePhase();
+                const states = vscStates(phase, order);
+                const current = 0.45 + order * 1.35;
+                const cx = area.x + area.w * 0.5;
+                const cy = area.y + area.h * 0.48;
+                const left = area.x + 70;
+                const right = area.x + area.w - 78;
+                const direction = isRectifier ? 1 : -1;
+                const bridgeScale = Math.min(1.15, area.w / 790);
+                const ports = bridgePorts(cx, cy, bridgeScale);
+                const phaseCurrents = vscPhaseCurrents(states, current, direction);
+
+                drawAcPhasePlotStack(`${mode}-ac`, left - 36, left + 72, cy, 46 * bridgeScale, phaseCurrents, "vscPhaseCurrent", {
+                    labelSuffix: isRectifier ? "IN I" : "OUT I",
+                    direction: 1,
+                    iAmp: current,
+                    phaseShift: 0.18,
+                    accent: isRectifier ? INPUT_COLOR : OUTPUT_COLOR,
+                    wireColor: BLUE
+                });
+                drawTransformer(left + 120, cy, current);
+                const txOut = [-46, 0, 46].map((dy) => ({ x: left + 166, y: cy + dy * bridgeScale }));
+                drawVscAcFilterPhases(`${mode}-ac-filter`, txOut, ports.ac, phaseCurrents, order, direction, bridgeScale);
+                drawIgbtBridge(cx, cy, bridgeScale, states, isRectifier ? "RECTIFIER" : "INVERTER", direction, phaseCurrents, current);
+
+                const dcX = right - 80;
+                const filterX = ports.dcPlus.x + (dcX - ports.dcPlus.x) * 0.52;
+                if (isRectifier) {
+                    drawDcFilterPair(`${mode}-dc`, ports.dcPlus, { x: dcX, y: ports.dcPlus.y }, ports.dcMinus, { x: dcX, y: ports.dcMinus.y }, filterX, "vscDc", 500 + order * 120, current, { kind: "cap", scale: bridgeScale, physicalPair: true, plusCurrent: current, minusCurrent: -current, rawLabel: "CONV V", filteredLabel: "GRID V", rawRipple: 0.08, filteredRipple: 0.012, rawIRipple: 0.006, filteredIRipple: 0.002, filteredScale: 1, returnPlots: false });
+                } else {
+                    drawDcFilterPair(`${mode}-dc`, ports.dcPlus, { x: dcX, y: ports.dcPlus.y }, ports.dcMinus, { x: dcX, y: ports.dcMinus.y }, filterX, "vscDc", 500 + order * 120, current, { kind: "cap", scale: bridgeScale, physicalPair: true, plusCurrent: -current, minusCurrent: current, rawLabel: "CONV V", filteredLabel: "GRID V", rawRipple: 0.08, filteredRipple: 0.012, rawIRipple: 0.006, filteredIRipple: 0.002, filteredScale: 1, returnPlots: false });
+                }
+                tag(`${Math.round(order * 100)}% ORDER`, cx, area.y + 24, BLUE);
+                tag(activeVscText(states), cx, cy + 142, GREEN);
+
+                setStats([
+                    ["Station", isRectifier ? "Rectifier" : "Inverter"],
+                    ["Bridge", "IGBT + diode"],
+                    ["PWM", activeVscText(states)],
+                    ["DC V", fmtKv(500 + order * 120)],
+                    ["DC I", fmtA(current)],
+                    ["Power", isRectifier ? "AC to DC" : "DC to AC"]
+                ]);
+            }
+
+            function drawVscLink(area) {
+                const order = control / 100;
+                const current = 0.45 + order * 1.35;
+                const phase = cyclePhase();
+                const leftStates = vscStates(phase, order);
+                const rightStates = vscStates(phase + Math.PI * 0.35, order);
+                const cy = area.y + area.h * 0.47;
+                const leftGrid = area.x + 48;
+                const leftBridge = area.x + area.w * 0.35;
+                const rightBridge = area.x + area.w * 0.68;
+                const rightGrid = area.x + area.w - 52;
+                const scale = Math.min(0.72, area.w / 1375);
+
+                const leftPorts = bridgePorts(leftBridge, cy, scale);
+                const rightPorts = bridgePorts(rightBridge, cy, scale);
+                const leftPhaseCurrents = vscPhaseCurrents(leftStates, current, 1);
+                const rightBridgeCurrents = vscPhaseCurrents(rightStates, current, -1);
+                const rightLineCurrents = rightBridgeCurrents.map((value) => -value);
+
+                drawAcPhasePlotStack("vsc-link-ac-in", leftGrid - 20, leftGrid + 52, cy, 46 * scale, leftPhaseCurrents, "vscPhaseCurrent", {
+                    labelSuffix: "I",
+                    direction: 1,
+                    iAmp: current,
+                    phaseShift: 0.18,
+                    accent: INPUT_COLOR,
+                    w: 78,
+                    h: 40
+                });
+                drawTransformer(leftGrid + 86, cy, current);
+                const leftTxOut = [-46, 0, 46].map((dy) => ({ x: leftGrid + 132, y: cy + dy * scale }));
+                drawVscAcFilterPhases("vsc-link-left-filter", leftTxOut, leftPorts.ac, leftPhaseCurrents, order, 1, scale);
+                drawIgbtBridge(leftBridge, cy, scale, leftStates, "RECTIFIER", 1, leftPhaseCurrents, current);
+                drawIgbtBridge(rightBridge, cy, scale, rightStates, "INVERTER", -1, rightBridgeCurrents, current);
+                const rightTxIn = [-46, 0, 46].map((dy) => ({ x: rightGrid - 132, y: cy + dy * scale }));
+                drawVscAcFilterPhases("vsc-link-right-filter", rightTxIn, rightPorts.ac, rightBridgeCurrents, order, -1, scale);
+                drawTransformer(rightGrid - 86, cy, current);
+                drawAcPhasePlotStack("vsc-link-ac-out", rightGrid - 52, rightGrid + 20, cy, 46 * scale, rightLineCurrents, "vscPhaseCurrent", {
+                    labelSuffix: "I",
+                    direction: 1,
+                    iAmp: current,
+                    phaseShift: 0.18,
+                    accent: OUTPUT_COLOR,
+                    w: 78,
+                    h: 40
+                });
+
+                const plusY = leftPorts.plusY;
+                const minusY = leftPorts.minusY;
+                const topRailY = cy - 178 * scale;
+                const bottomRailY = cy + 178 * scale;
+                drawWire([leftPorts.dcPlus, { x: leftPorts.dcPlus.x, y: topRailY }], current, YELLOW);
+                drawWire([{ x: rightPorts.dcPlus.x, y: topRailY }, rightPorts.dcPlus], current, YELLOW);
+                drawWire([rightPorts.dcMinus, { x: rightPorts.dcMinus.x, y: bottomRailY }], current, YELLOW);
+                drawWire([{ x: leftPorts.dcMinus.x, y: bottomRailY }, leftPorts.dcMinus], current, YELLOW);
+                drawDcFilterPair(
+                    "vsc-link-dc",
+                    { x: leftPorts.dcPlus.x, y: topRailY },
+                    { x: rightPorts.dcPlus.x, y: topRailY },
+                    { x: leftPorts.dcMinus.x, y: bottomRailY },
+                    { x: rightPorts.dcMinus.x, y: bottomRailY },
+                    leftPorts.dcPlus.x + (rightPorts.dcPlus.x - leftPorts.dcPlus.x) * 0.42,
+                    "vscDc",
+                    500 + order * 120,
+                    current,
+                    { kind: "cap", scale, w: 84, h: 42, rawGap: 36 * scale, filteredGap: 36 * scale, physicalPair: true, plusCurrent: current, minusCurrent: -current, rawRipple: 0.08, filteredRipple: 0.012, rawIRipple: 0.006, filteredIRipple: 0.002, filteredScale: 1, returnPlots: false }
+                );
+
+                setStats([
+                    ["System", "VSC"],
+                    ["Rectifier", activeVscText(leftStates)],
+                    ["Inverter", activeVscText(rightStates)],
+                    ["DC Bus", fmtKv(500 + order * 120)],
+                    ["DC I", fmtA(current)],
+                    ["Devices", "IGBT + diode"]
+                ]);
+            }
+
+            function drawMmcDemo(area, role = "inverter") {
+                const isRectifier = role === "rectifier";
+                const modulation = control / 100;
+                const levels = Math.round(secondaryControl);
+                const phase = cyclePhase();
+                const current = 0.55 + modulation * 1.15;
+                const acDirection = isRectifier ? 1 : -1;
+                const dcPoleCurrent = isRectifier ? -current : current;
+                const cx = area.x + area.w * 0.46;
+                const cy = area.y + area.h * 0.48;
+                const left = area.x + 98;
+                const right = area.x + area.w - 118;
+                const scale = Math.min(0.92, area.w / 940);
+                const ports = mmcPorts(cx, cy, scale);
+                const bridgePhaseCurrents = [0, 1, 2].map((index) => acDirection * current * Math.sin(phase + phaseOffset(index) - 0.14));
+                const gridPhaseCurrents = bridgePhaseCurrents.map((value) => isRectifier ? value : -value);
+
+                drawInlineGraph("mmc-dc-plus", { x: left, y: ports.dcPlus.y }, ports.dcPlus, makeSignal("DC BUS V", "vscDc", {
+                    field: "v",
+                    unit: "kV",
+                    vBase: 640,
+                    iBase: current,
+                    ripple: 0.004,
+                    iRipple: 0.001,
+                    accent: FILTERED_DC_COLOR
+                }), { w: 96, h: 42, current: dcPoleCurrent, wireColor: YELLOW });
+                drawWire([{ x: left, y: ports.dcMinus.y }, ports.dcMinus], -dcPoleCurrent, YELLOW);
+
+                drawMmcBridge(cx, cy, scale, phase, modulation, current, levels, acDirection, dcPoleCurrent, isRectifier ? "MMC RECTIFIER" : "MMC INVERTER");
+
+                const gridIn = ports.ac.map((port) => ({ x: port.x + 96 * scale, y: port.y }));
+                drawMmcAcOutput("mmc-ac", ports.ac, gridIn, gridPhaseCurrents, modulation, levels, scale);
+                gridIn.forEach((point, index) => {
+                    drawWire([point, { x: right - 134, y: point.y }], gridPhaseCurrents[index], BLUE, GREEN);
+                });
+                drawTransformer(right - 94, cy, current);
+                drawAcPhasePlotStack("mmc-grid", right - 48, right + 22, cy, 46 * scale, gridPhaseCurrents, "ac", {
+                    labelSuffix: "V",
+                    field: "v",
+                    iAmp: current,
+                    accent: OUTPUT_COLOR,
+                    dotColor: GREEN,
+                    w: 78,
+                    h: 38
+                });
+
+                drawThreePhaseCard("MMC 3PH", right - 232, cy + 126 * scale, 138, 62, "mmcStepPhase", {
+                    modulation,
+                    levels,
+                    vAmp: 320,
+                    accent: OUTPUT_COLOR
+                });
+
+                tag(`${Math.round(modulation * 100)}% MOD`, cx, area.y + 24, BLUE);
+                tag(`${levels} SUBMODULES / ARM`, cx, cy + 160 * scale, GREEN);
+
+                setStats([
+                    ["Topology", "MMC"],
+                    ["Mode", isRectifier ? "Rectifier" : "Inverter"],
+                    ["Submodules", `${levels} per arm`],
+                    ["Output", "Multilevel steps"],
+                    ["Filter", "No separate AC filter"],
+                    ["DC V", "640 kV"],
+                    ["AC I", fmtA(current)]
+                ]);
+            }
+
+            function mmcPorts(x, y, scale) {
+                const spacing = 46 * scale;
+                return {
+                    dcPlus: { x: x - 178 * scale, y: y - 112 * scale },
+                    dcMinus: { x: x - 178 * scale, y: y + 112 * scale },
+                    ac: [-spacing, 0, spacing].map((dy) => ({ x: x + 178 * scale, y: y + dy }))
+                };
+            }
+
+            function drawMmcBridge(x, y, scale, phase, modulation, current, levels, acDirection, dcPoleCurrent, title) {
+                ctx.save();
+                ctx.translate(x, y);
+                ctx.scale(scale, scale);
+                drawStationShell(-182, -150, 364, 300, title, BLUE, { titleY: -166, dividerY: null });
+                const xs = [-82, 0, 82];
+                const phaseYs = [-46, 0, 46];
+                const topBusY = -112;
+                const bottomBusY = 112;
+                const phases = ["A", "B", "C"];
+                drawWire([{ x: -178, y: topBusY }, { x: 140, y: topBusY }], dcPoleCurrent, YELLOW);
+                drawWire([{ x: -178, y: bottomBusY }, { x: 140, y: bottomBusY }], -dcPoleCurrent, YELLOW);
+                xs.forEach((px, index) => {
+                    const p = phase + phaseOffset(index);
+                    const phaseY = phaseYs[index];
+                    const phaseCurrent = acDirection * current * Math.sin(p - 0.14);
+                    const upper = mmcInsertedCount(p, modulation, true, levels);
+                    const lower = mmcInsertedCount(p, modulation, false, levels);
+                    const circulatingCurrent = dcPoleCurrent / 3;
+                    const upperCurrent = circulatingCurrent + phaseCurrent * 0.5;
+                    const lowerCurrent = circulatingCurrent - phaseCurrent * 0.5;
+                    drawMmcArm(px, topBusY, phaseY, upper, levels, upperCurrent, BLUE, "U");
+                    drawMmcArm(px, phaseY, bottomBusY, lower, levels, lowerCurrent, BLUE, "L");
+                    drawWire([{ x: px, y: phaseY }, { x: 178, y: phaseY }], phaseCurrent, BLUE, GREEN);
+                    small(phases[index], 192, phaseY, WHITE, 11);
+                    drawMiniTrace(px - 24, topBusY - 26, 48, 18, (samplePhase) => mmcInsertedCount(samplePhase + phaseOffset(index), modulation, true, levels) / levels, BLUE);
+                    drawMiniTrace(px - 24, bottomBusY + 8, 48, 18, (samplePhase) => mmcInsertedCount(samplePhase + phaseOffset(index), modulation, false, levels) / levels, BLUE);
+                });
+                label("+", -154, topBusY - 18, YELLOW);
+                label("-", -154, bottomBusY + 18, YELLOW);
+                ctx.restore();
+            }
+
+            function drawMmcArm(x, y1, y2, inserted, total, current, color, text) {
+                const dir = y2 >= y1 ? 1 : -1;
+                const gap = Math.abs(y2 - y1);
+                const first = y1 + dir * 18;
+                const last = y2 - dir * 18;
+                drawWire([{ x, y: y1 }, { x, y: y2 }], current, "rgba(255,255,255,0.28)", BLUE);
+                ctx.save();
+                ctx.strokeStyle = color;
+                ctx.lineWidth = 1.2;
+                ctx.shadowColor = color;
+                ctx.shadowBlur = 5;
+                const visible = Math.min(total, 14);
+                for (let i = 0; i < visible; i++) {
+                    const t = visible === 1 ? 0.5 : i / (visible - 1);
+                    const cy = lerp(first, last, t);
+                    const representative = Math.round((i + 0.5) * total / visible);
+                    ctx.fillStyle = representative <= inserted ? "rgba(98,183,255,0.24)" : "rgba(255,255,255,0.045)";
+                    roundedRect(x - 14, cy - 5, 28, 10, 3);
+                    ctx.fill();
+                    ctx.stroke();
+                    ctx.beginPath();
+                    ctx.moveTo(x - 5, cy - 3);
+                    ctx.lineTo(x - 5, cy + 3);
+                    ctx.moveTo(x + 5, cy - 3);
+                    ctx.lineTo(x + 5, cy + 3);
+                    ctx.stroke();
+                }
+                ctx.shadowBlur = 0;
+                small(`${text}${inserted}`, x + 28, y1 + dir * Math.min(26, gap * 0.28), color, 9);
+                ctx.restore();
+            }
+
+            function drawMmcAcOutput(prefix, starts, ends, currents, modulation, levels, scale) {
+                const names = ["A", "B", "C"];
+                starts.forEach((start, index) => {
+                    const end = ends[index];
+                    const current = currents[index];
+                    drawInlineGraph(`${prefix}-${names[index].toLowerCase()}-step`, start, end, makeSignal(`${names[index]} STEP V`, "mmcStepPhase", {
+                        field: "v",
+                        unit: "kV",
+                        vUnit: "kV",
+                        iUnit: "kA",
+                        phase: phaseOffset(index),
+                        modulation,
+                        levels,
+                        vAmp: 320,
+                        iAmp: Math.max(0.1, Math.abs(current)),
+                        accent: OUTPUT_COLOR
+                    }), { w: 96, h: 40, current, wireColor: BLUE, dotColor: GREEN });
+                });
+            }
+
+            function drawThreePhaseCard(labelText, x, y, w, h, signalType, options = {}) {
+                ctx.save();
+                ctx.fillStyle = "rgba(0,0,0,0.82)";
+                ctx.strokeStyle = options.accent || OUTPUT_COLOR;
+                ctx.lineWidth = 1.5;
+                ctx.shadowColor = options.accent || OUTPUT_COLOR;
+                ctx.shadowBlur = 6;
+                roundedRect(x, y, w, h, 7);
+                ctx.fill();
+                ctx.stroke();
+                ctx.shadowBlur = 0;
+                ctx.fillStyle = options.accent || OUTPUT_COLOR;
+                ctx.font = "760 9px Segoe UI, sans-serif";
+                ctx.textAlign = "center";
+                ctx.textBaseline = "middle";
+                ctx.fillText(labelText, x + w / 2, y + 10);
+                const plot = { x: x + 10, y: y + 20, w: w - 20, h: h - 28 };
+                ctx.fillStyle = "rgba(0,0,0,0.66)";
+                ctx.strokeStyle = "rgba(255,255,255,0.14)";
+                roundedRect(plot.x, plot.y, plot.w, plot.h, 4);
+                ctx.fill();
+                ctx.stroke();
+                [INPUT_COLOR, OUTPUT_COLOR, FILTERED_DC_COLOR].forEach((color, phaseIndex) => {
+                    ctx.strokeStyle = color;
+                    ctx.lineWidth = 1.5;
+                    ctx.shadowColor = color;
+                    ctx.shadowBlur = 4;
+                    ctx.beginPath();
+                    for (let i = 0; i < 54; i++) {
+                        const t = time - 2.5 + 2.5 * i / 53;
+                        const value = signalSample(makeSignal(labelText, signalType, {
+                            field: "v",
+                            phase: phaseOffset(phaseIndex),
+                            modulation: options.modulation,
+                            levels: options.levels,
+                            vAmp: options.vAmp || 320
+                        }), t).v / (options.vAmp || 320);
+                        const px = plot.x + 6 + i / 53 * (plot.w - 12);
+                        const py = plot.y + plot.h / 2 - value * plot.h * 0.36;
+                        if (i) ctx.lineTo(px, py);
+                        else ctx.moveTo(px, py);
+                    }
+                    ctx.stroke();
+                });
+                ctx.restore();
+            }
+
+            function drawAcSource(x, y, vin) {
+                ctx.save();
+                ctx.fillStyle = "rgba(98,183,255,0.08)";
+                ctx.strokeStyle = BLUE;
+                ctx.lineWidth = 2.2;
+                ctx.shadowColor = BLUE;
+                ctx.shadowBlur = 8;
+                ctx.beginPath();
+                ctx.arc(x, y, 30, 0, TAU);
+                ctx.fill();
+                ctx.stroke();
+                ctx.shadowBlur = 0;
+                ctx.strokeStyle = WHITE;
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                for (let i = 0; i <= 32; i++) {
+                    const px = x - 18 + i * 36 / 32;
+                    const py = y + Math.sin(i / 32 * TAU) * 9;
+                    if (i) ctx.lineTo(px, py);
+                    else ctx.moveTo(px, py);
+                }
+                ctx.stroke();
+                small(fmtV(vin), x, y + 45, WHITE, 10);
+                ctx.restore();
+            }
+
+            function drawLoad(x, y, current) {
+                drawBody(x, y, 116, 58);
+                ctx.save();
+                ctx.translate(x, y);
+                ctx.strokeStyle = YELLOW;
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                ctx.moveTo(-48, 0);
+                ctx.lineTo(-34, 0);
+                for (let i = 0; i < 5; i++) {
+                    const px = -34 + i * 13;
+                    ctx.lineTo(px + 6.5, i % 2 ? -12 : 12);
+                    ctx.lineTo(px + 13, 0);
+                }
+                ctx.lineTo(48, 0);
+                ctx.stroke();
+                small("LOAD", 0, 24, WHITE, 10);
+                small(fmtA(Math.abs(current)), 0, 42, current ? GREEN : "rgba(255,255,255,0.48)", 10);
+                ctx.restore();
+            }
+
+            function drawDeviceSymbol(type, x, y, current, on) {
+                drawBody(x, y, type === "diode" ? 118 : 138, type === "diode" ? 62 : 88);
+                ctx.save();
+                ctx.translate(x, y);
+                const color = on ? (type === "igbt" ? BLUE : type === "thyristor" ? ORANGE : YELLOW) : "rgba(255,255,255,0.46)";
+                if (type === "diode") {
+                    drawDiodeGlyph(0, 0, color, on);
+                } else if (type === "igbt") {
+                    drawIgbtGlyph(0, 0, color, on, false, false);
+                    ctx.strokeStyle = on ? BLUE : "rgba(98,183,255,0.38)";
+                    ctx.lineWidth = 3;
+                    ctx.beginPath();
+                    ctx.moveTo(-8, -32);
+                    ctx.lineTo(-8, -46);
+                    ctx.stroke();
+                    small("G", -8, -56, BLUE, 10);
+                } else {
+                    drawDiodeGlyph(0, 0, color, on);
+                    ctx.strokeStyle = on ? ORANGE : "rgba(255,173,66,0.42)";
+                    ctx.lineWidth = 3;
+                    ctx.beginPath();
+                    ctx.moveTo(-12, 16);
+                    ctx.lineTo(-34, 36);
+                    ctx.stroke();
+                    small("G", -43, 43, ORANGE, 10);
+                }
+                small(current ? "ON" : "OFF", 0, 32, on ? GREEN : RED, 10);
+                ctx.restore();
+            }
+
+            function drawDiodeGlyph(x, y, color, on) {
+                ctx.save();
+                ctx.translate(x, y);
+                ctx.strokeStyle = color;
+                ctx.fillStyle = on ? "rgba(255,255,0,0.18)" : "rgba(255,255,255,0.04)";
+                ctx.lineWidth = 3;
+                ctx.shadowColor = on ? color : "transparent";
+                ctx.shadowBlur = on ? 10 : 0;
+                ctx.beginPath();
+                ctx.moveTo(-50, 0);
+                ctx.lineTo(-22, 0);
+                ctx.moveTo(24, 0);
+                ctx.lineTo(50, 0);
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.moveTo(-22, -21);
+                ctx.lineTo(-22, 21);
+                ctx.lineTo(18, 0);
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.moveTo(22, -24);
+                ctx.lineTo(22, 24);
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            function drawIgbtGlyph(x, y, color, on, diodeOn, showDiode = true) {
+                ctx.save();
+                ctx.translate(x, y);
+                ctx.strokeStyle = color;
+                ctx.lineWidth = 3;
+                ctx.shadowColor = on ? color : "transparent";
+                ctx.shadowBlur = on ? 9 : 0;
+                ctx.beginPath();
+                ctx.moveTo(-54, 0);
+                ctx.lineTo(-18, 0);
+                ctx.moveTo(18, 0);
+                ctx.lineTo(54, 0);
+                ctx.moveTo(-18, -23);
+                ctx.lineTo(-18, 23);
+                ctx.moveTo(18, -23);
+                ctx.lineTo(18, 23);
+                ctx.moveTo(-7, -23);
+                ctx.lineTo(-7, 23);
+                ctx.stroke();
+                ctx.shadowBlur = 0;
+                if (showDiode) {
+                    ctx.strokeStyle = diodeOn ? GREEN : "rgba(255,255,255,0.34)";
+                    ctx.lineWidth = 1.8;
+                    ctx.beginPath();
+                    ctx.moveTo(32, 20);
+                    ctx.lineTo(-26, 20);
+                    ctx.stroke();
+                    ctx.beginPath();
+                    ctx.moveTo(-18, 12);
+                    ctx.lineTo(-18, 28);
+                    ctx.lineTo(-2, 20);
+                    ctx.closePath();
+                    ctx.stroke();
+                    ctx.beginPath();
+                    ctx.moveTo(3, 10);
+                    ctx.lineTo(3, 30);
+                    ctx.stroke();
+                }
+                ctx.restore();
+            }
+
+            function drawThyristorBridge(x, y, scale, pair, title, acCurrent = 0, dcCurrent = 0, phaseBias = 0, options = {}) {
+                ctx.save();
+                ctx.translate(x, y);
+                ctx.scale(scale, scale);
+                drawStationShell(-170, -130, 340, 260, title, ORANGE);
+                const xs = [-82, 0, 82];
+                const phases = ["A", "B", "C"];
+                const topLabels = ["T1", "T3", "T5"];
+                const botLabels = ["T4", "T6", "T2"];
+                const phaseCurrents = Array.isArray(acCurrent) ? acCurrent : [acCurrent, acCurrent, acCurrent];
+                const valveCurrent = Math.abs(dcCurrent);
+                const topBusY = -104;
+                const bottomBusY = 104;
+                const busRight = 128;
+                drawWire([{ x: -116, y: topBusY }, { x: busRight, y: topBusY }, { x: 168, y: -78 }], 0, "rgba(255,255,255,0.3)");
+                drawWire([{ x: -116, y: bottomBusY }, { x: busRight, y: bottomBusY }, { x: 168, y: 78 }], 0, "rgba(255,255,255,0.3)");
+                xs.forEach((px, i) => {
+                    const portY = -46 + i * 46;
+                    const phaseY = portY;
+                    const topValveY = (topBusY + phaseY) / 2;
+                    const bottomValveY = (bottomBusY + phaseY) / 2;
+                    const topOn = pair.includes(topLabels[i]);
+                    const bottomOn = pair.includes(botLabels[i]);
+                    const phaseCurrent = phaseCurrents[i] || 0;
+                    drawWire([{ x: -165, y: portY }, { x: px, y: phaseY }], phaseCurrent, BLUE);
+                    small(phases[i], -184, portY, WHITE, 11);
+                    drawWire([{ x: px, y: phaseY }, { x: px, y: topValveY + 24 }], topOn ? valveCurrent : 0, topOn ? YELLOW : "rgba(255,255,255,0.28)");
+                    drawWire([{ x: px, y: topValveY - 24 }, { x: px, y: topBusY }], topOn ? valveCurrent : 0, topOn ? YELLOW : "rgba(255,255,255,0.28)");
+                    drawWire([{ x: px, y: bottomBusY }, { x: px, y: bottomValveY + 24 }], bottomOn ? valveCurrent : 0, bottomOn ? YELLOW : "rgba(255,255,255,0.28)");
+                    drawWire([{ x: px, y: bottomValveY - 24 }, { x: px, y: phaseY }], bottomOn ? valveCurrent : 0, bottomOn ? YELLOW : "rgba(255,255,255,0.28)");
+                    drawValveThyristor(px, topValveY, topOn, topLabels[i], -Math.PI / 2);
+                    drawValveThyristor(px, bottomValveY, bottomOn, botLabels[i], -Math.PI / 2, true);
+                    drawMiniTrace(px - 24, topValveY - 45, 48, 18, (p) => lccPair(p + phaseBias).includes(topLabels[i]) ? 1 : 0, ORANGE);
+                    drawMiniTrace(px - 24, bottomValveY + 27, 48, 18, (p) => lccPair(p + phaseBias).includes(botLabels[i]) ? 1 : 0, ORANGE);
+                    if (topOn) drawWire([{ x: px, y: topBusY }, { x: busRight, y: topBusY }, { x: 168, y: -78 }], valveCurrent, YELLOW);
+                    if (bottomOn) drawWire([{ x: px, y: bottomBusY }, { x: busRight, y: bottomBusY }, { x: 168, y: 78 }], -valveCurrent, YELLOW);
+                });
+                label(options.invertPolarity ? "-" : "+", 147, -103, YELLOW);
+                label(options.invertPolarity ? "+" : "-", 147, 103, YELLOW);
+                ctx.restore();
+            }
+
+            function drawIgbtBridge(x, y, scale, states, title, direction, acCurrent = 0, dcCurrent = 0) {
+                ctx.save();
+                ctx.translate(x, y);
+                ctx.scale(scale, scale);
+                drawStationShell(-172, -132, 344, 264, title, BLUE);
+                drawVscPathLegend(0, -152);
+                const xs = [-82, 0, 82];
+                const phases = ["A", "B", "C"];
+                const phaseCurrents = Array.isArray(acCurrent) ? acCurrent : [acCurrent, acCurrent, acCurrent];
+                const topBusY = -104;
+                const bottomBusY = 104;
+                const busRight = 128;
+                drawWire([{ x: -116, y: topBusY }, { x: busRight, y: topBusY }, { x: 168, y: -78 }], 0, "rgba(255,255,255,0.3)");
+                drawWire([{ x: -116, y: bottomBusY }, { x: busRight, y: bottomBusY }, { x: 168, y: 78 }], 0, "rgba(255,255,255,0.3)");
+                xs.forEach((px, i) => {
+                    const topOn = states.top[i];
+                    const botOn = states.bottom[i];
+                    const phaseCurrent = phaseCurrents[i] || 0;
+                    const portY = -46 + i * 46;
+                    const phaseY = portY;
+                    const topValveY = (topBusY + phaseY) / 2;
+                    const bottomValveY = (bottomBusY + phaseY) / 2;
+                    const legMag = Math.abs(phaseCurrent);
+                    const topDiode = topOn && phaseCurrent > 0.03;
+                    const bottomDiode = botOn && phaseCurrent < -0.03;
+                    const topIgbtCurrent = topOn && phaseCurrent < -0.03 ? legMag : 0;
+                    const bottomIgbtCurrent = botOn && phaseCurrent > 0.03 ? legMag : 0;
+                    const topDiodeCurrent = topDiode ? legMag : 0;
+                    const bottomDiodeCurrent = bottomDiode ? legMag : 0;
+                    drawWire([{ x: -166, y: portY }, { x: px, y: phaseY }], phaseCurrent, BLUE);
+                    small(phases[i], -184, portY, WHITE, 11);
+                    drawWire([{ x: px, y: topBusY }, { x: px, y: topValveY - 24 }], topIgbtCurrent, topIgbtCurrent ? YELLOW : "rgba(255,255,255,0.28)");
+                    drawWire([{ x: px, y: topValveY + 24 }, { x: px, y: phaseY }], topIgbtCurrent, topIgbtCurrent ? YELLOW : "rgba(255,255,255,0.28)");
+                    drawWire([{ x: px, y: phaseY }, { x: px, y: topValveY + 24 }], topDiodeCurrent, topDiodeCurrent ? YELLOW : "rgba(255,255,255,0.28)");
+                    drawWire([{ x: px, y: topValveY - 24 }, { x: px, y: topBusY }], topDiodeCurrent, topDiodeCurrent ? YELLOW : "rgba(255,255,255,0.28)");
+                    drawWire([{ x: px, y: phaseY }, { x: px, y: bottomValveY - 24 }], bottomIgbtCurrent, bottomIgbtCurrent ? YELLOW : "rgba(255,255,255,0.28)");
+                    drawWire([{ x: px, y: bottomValveY + 24 }, { x: px, y: bottomBusY }], bottomIgbtCurrent, bottomIgbtCurrent ? YELLOW : "rgba(255,255,255,0.28)");
+                    drawWire([{ x: px, y: bottomBusY }, { x: px, y: bottomValveY + 24 }], bottomDiodeCurrent, bottomDiodeCurrent ? YELLOW : "rgba(255,255,255,0.28)");
+                    drawWire([{ x: px, y: bottomValveY - 24 }, { x: px, y: phaseY }], bottomDiodeCurrent, bottomDiodeCurrent ? YELLOW : "rgba(255,255,255,0.28)");
+                    drawValveIgbt(px, topValveY, topIgbtCurrent > 0, topDiodeCurrent > 0, `S${i + 1}+`, -Math.PI / 2);
+                    drawValveIgbt(px, bottomValveY, bottomIgbtCurrent > 0, bottomDiodeCurrent > 0, `S${i + 4}-`, -Math.PI / 2, true);
+                    drawMiniTrace(px - 24, topValveY - 45, 48, 18, (p) => vscValveConduction(p, states.modulation, i, direction).topIgbt, BLUE, {
+                        step: true,
+                        centerZero: true,
+                        polarity: -1,
+                        secondary: (p) => vscValveConduction(p, states.modulation, i, direction).topDiode,
+                        secondaryPolarity: 1,
+                        secondaryColor: GREEN
+                    });
+                    drawMiniTrace(px - 24, bottomValveY + 27, 48, 18, (p) => vscValveConduction(p, states.modulation, i, direction).bottomIgbt, BLUE, {
+                        step: true,
+                        centerZero: true,
+                        polarity: 1,
+                        secondary: (p) => vscValveConduction(p, states.modulation, i, direction).bottomDiode,
+                        secondaryPolarity: -1,
+                        secondaryColor: GREEN
+                    });
+                });
+                drawWire([{ x: -116, y: topBusY }, { x: busRight, y: topBusY }, { x: 168, y: -78 }], direction * dcCurrent, YELLOW);
+                drawWire([{ x: -116, y: bottomBusY }, { x: busRight, y: bottomBusY }, { x: 168, y: 78 }], -direction * dcCurrent, YELLOW);
+                label("+", 147, -103, YELLOW);
+                label("-", 147, 103, YELLOW);
+                ctx.restore();
+            }
+
+            function drawMiniTrace(x, y, w, h, sample, color, options = {}) {
+                ctx.save();
+                ctx.fillStyle = "rgba(0,0,0,0.66)";
+                ctx.strokeStyle = "rgba(255,255,255,0.18)";
+                ctx.lineWidth = 1;
+                roundedRect(x, y, w, h, 4);
+                ctx.fill();
+                ctx.stroke();
+
+                if (options.centerZero) {
+                    ctx.strokeStyle = "rgba(255,255,255,0.18)";
+                    ctx.shadowBlur = 0;
+                    ctx.beginPath();
+                    ctx.moveTo(x + 4, y + h / 2);
+                    ctx.lineTo(x + w - 4, y + h / 2);
+                    ctx.stroke();
+                }
+                drawMiniTraceLine(x, y, w, h, sample, color, options.step, 1.7, options);
+                if (options.secondary) drawMiniTraceLine(x, y, w, h, options.secondary, options.secondaryColor || GREEN, options.step, 1.25, { ...options, polarity: options.secondaryPolarity === undefined ? -(options.polarity || 1) : options.secondaryPolarity });
+                ctx.restore();
+            }
+
+            function drawMiniTraceLine(x, y, w, h, sample, color, step = false, width = 1.7, options = {}) {
+                ctx.strokeStyle = color;
+                ctx.lineWidth = width;
+                ctx.shadowColor = color;
+                ctx.shadowBlur = 5;
+                ctx.beginPath();
+                const count = step ? 72 : 28;
+                let prevY = null;
+                for (let i = 0; i < count; i++) {
+                    const p = wrap(cyclePhase() - TAU + TAU * i / (count - 1));
+                    const value = clamp(sample(p), 0, 1);
+                    const px = x + 4 + i / (count - 1) * (w - 8);
+                    const py = options.centerZero
+                        ? y + h / 2 - (options.polarity || 1) * value * (h * 0.36)
+                        : y + h - 4 - value * (h - 8);
+                    if (!i) {
+                        ctx.moveTo(px, py);
+                    } else if (step) {
+                        ctx.lineTo(px, prevY);
+                        ctx.lineTo(px, py);
+                    } else {
+                        ctx.lineTo(px, py);
+                    }
+                    prevY = py;
+                }
+                ctx.stroke();
+            }
+
+            function drawValveThyristor(x, y, on, text, angle, labelBelow = false) {
+                ctx.save();
+                ctx.translate(x, y);
+                ctx.rotate(angle);
+                drawDiodeGlyph(0, 0, on ? ORANGE : "rgba(255,255,255,0.42)", on);
+                ctx.strokeStyle = on ? ORANGE : "rgba(255,173,66,0.42)";
+                ctx.lineWidth = 2.4;
+                ctx.beginPath();
+                ctx.moveTo(-13, 16);
+                ctx.lineTo(-35, 36);
+                ctx.stroke();
+                ctx.restore();
+                small(text, x, y + (labelBelow ? 50 : -50), on ? GREEN : "rgba(255,255,255,0.64)", 10);
+            }
+
+            function drawValveIgbt(x, y, on, diodeOn, text, angle, labelBelow = false) {
+                ctx.save();
+                ctx.translate(x, y);
+                ctx.rotate(angle);
+                drawIgbtGlyph(0, 0, on ? BLUE : "rgba(255,255,255,0.42)", on, diodeOn);
+                ctx.restore();
+                small(text, x, y + (labelBelow ? 50 : -50), on ? GREEN : diodeOn ? GREEN : "rgba(255,255,255,0.64)", 10);
+            }
+
+            function drawVscPathLegend(x, y) {
+                ctx.save();
+                ctx.fillStyle = "rgba(0,0,0,0.86)";
+                ctx.strokeStyle = "rgba(255,255,255,0.22)";
+                ctx.lineWidth = 1;
+                roundedRect(x - 116, y - 12, 232, 24, 5);
+                ctx.fill();
+                ctx.stroke();
+                drawLegendSwatch(x - 86, y, BLUE, "IGBT");
+                drawLegendSwatch(x + 28, y, GREEN, "DIODE");
+                ctx.restore();
+            }
+
+            function drawLegendSwatch(x, y, color, text) {
+                ctx.save();
+                ctx.strokeStyle = color;
+                ctx.lineWidth = 3;
+                ctx.shadowColor = color;
+                ctx.shadowBlur = 5;
+                ctx.beginPath();
+                ctx.moveTo(x - 18, y);
+                ctx.lineTo(x - 2, y);
+                ctx.stroke();
+                ctx.shadowBlur = 0;
+                ctx.fillStyle = color;
+                ctx.font = "760 9px Segoe UI, sans-serif";
+                ctx.textAlign = "left";
+                ctx.textBaseline = "middle";
+                ctx.fillText(text, x + 4, y);
+                ctx.restore();
+            }
+
+            function drawAcGrid(x, y, text, current, side = "right", spacing = 46) {
+                ctx.save();
+                ctx.strokeStyle = BLUE;
+                ctx.lineWidth = 3;
+                ctx.shadowColor = BLUE;
+                ctx.shadowBlur = 8;
+                [-spacing, 0, spacing].forEach((dy, i) => {
+                    ctx.beginPath();
+                    for (let k = 0; k <= 40; k++) {
+                        const px = x - 34 + k * 68 / 40;
+                        const py = y + dy + Math.sin(k / 40 * TAU + i * TAU / 3) * 8;
+                        if (k) ctx.lineTo(px, py);
+                        else ctx.moveTo(px, py);
+                    }
+                    ctx.stroke();
+                });
+                ctx.shadowBlur = 0;
+                tag(text, x, y - 86, BLUE);
+                const fromX = side === "left" ? x - 90 : x + 42;
+                const toX = side === "left" ? x - 42 : x + 90;
+                drawWire([{ x: fromX, y: y - spacing }, { x: toX, y: y - spacing }], current, BLUE);
+                drawWire([{ x: fromX, y }, { x: toX, y }], current, BLUE);
+                drawWire([{ x: fromX, y: y + spacing }, { x: toX, y: y + spacing }], current, BLUE);
+                ctx.restore();
+            }
+
+            function drawTransformer(x, y, current) {
+                drawBody(x, y, 78, 128);
+                ctx.save();
+                ctx.translate(x, y);
+                ctx.strokeStyle = "rgba(255,255,255,0.58)";
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                ctx.moveTo(-5, -50);
+                ctx.lineTo(-5, 50);
+                ctx.moveTo(5, -50);
+                ctx.lineTo(5, 50);
+                ctx.stroke();
+                ctx.strokeStyle = "rgba(255,255,255,0.72)";
+                ctx.lineWidth = 2.6;
+                ctx.beginPath();
+                for (let i = 0; i < 5; i++) ctx.arc(-22, -32 + i * 16, 8, Math.PI / 2, -Math.PI / 2, true);
+                for (let i = 0; i < 5; i++) ctx.arc(22, -32 + i * 16, 8, Math.PI / 2, -Math.PI / 2, false);
+                ctx.stroke();
+                small("TX", 0, 58, WHITE, 10);
+                ctx.restore();
+            }
+
+            function drawDcPole(x, y, current, text, span = 78) {
+                tag(text, x, y - span - 48, YELLOW);
+                drawWire([{ x: x - 55, y: y - span }, { x: x + 42, y: y - span }], current, YELLOW);
+                drawWire([{ x: x + 42, y: y + span }, { x: x - 55, y: y + span }], current, YELLOW);
+                label("DC +", x, y - span - 26, YELLOW);
+                label("DC -", x, y + span + 26, YELLOW);
+            }
+
+            function drawReactor(x, y, current, scale = 1) {
+                ctx.save();
+                ctx.translate(x, y);
+                ctx.scale(scale, scale);
+                ctx.strokeStyle = YELLOW;
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                ctx.moveTo(-34, 0);
+                ctx.lineTo(-20, 0);
+                for (let i = 0; i < 4; i++) ctx.arc(-11 + i * 14, 0, 7, Math.PI, 0, false);
+                ctx.lineTo(34, 0);
+                ctx.stroke();
+                small("L", 0, -22, WHITE, 10);
+                ctx.restore();
+            }
+
+            function drawDcCap(x, y, current, scale = 1) {
+                ctx.save();
+                ctx.translate(x, y);
+                ctx.scale(scale, scale);
+                drawBody(0, 0, 80, 172);
+                ctx.strokeStyle = YELLOW;
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                ctx.moveTo(-40, -78);
+                ctx.lineTo(40, -78);
+                ctx.moveTo(-40, 78);
+                ctx.lineTo(40, 78);
+                ctx.stroke();
+                ctx.strokeStyle = WHITE;
+                ctx.lineWidth = 3.5;
+                ctx.shadowColor = YELLOW;
+                ctx.shadowBlur = Math.abs(current) > 0.02 ? 7 : 0;
+                ctx.beginPath();
+                ctx.moveTo(0, -78);
+                ctx.lineTo(0, -20);
+                ctx.moveTo(-28, -14);
+                ctx.lineTo(28, -14);
+                ctx.moveTo(-28, 14);
+                ctx.lineTo(28, 14);
+                ctx.moveTo(0, 20);
+                ctx.lineTo(0, 78);
+                ctx.stroke();
+                ctx.shadowBlur = 0;
+                small("DC LINK C", 0, 0, WHITE, 10);
+                ctx.restore();
+            }
+
+            function drawStationShell(x, y, w, h, title, accent, options = {}) {
+                ctx.save();
+                ctx.fillStyle = "rgba(255,255,255,0.04)";
+                ctx.strokeStyle = "rgba(255,255,255,0.18)";
+                ctx.lineWidth = 1.4;
+                roundedRect(x, y, w, h, 8);
+                ctx.fill();
+                ctx.stroke();
+                const dividerY = options.dividerY === undefined ? y + 28 : options.dividerY;
+                if (dividerY !== null) {
+                    ctx.strokeStyle = accent;
+                    ctx.globalAlpha = 0.72;
+                    ctx.beginPath();
+                    ctx.moveTo(x + 18, dividerY);
+                    ctx.lineTo(x + w - 18, dividerY);
+                    ctx.stroke();
+                }
+                ctx.globalAlpha = 1;
+                small(title, x + w / 2, options.titleY === undefined ? y + 15 : options.titleY, accent, 11);
+                ctx.restore();
+            }
+
+            function drawBody(x, y, w, h) {
+                ctx.save();
+                ctx.translate(x, y);
+                ctx.fillStyle = "rgba(255,255,255,0.055)";
+                ctx.strokeStyle = "rgba(255,255,255,0.24)";
+                ctx.lineWidth = 1.4;
+                roundedRect(-w / 2, -h / 2, w, h, 8);
+                ctx.fill();
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            function drawWire(path, current, color, dotColor = color) {
+                if (!path || path.length < 2) return;
+                ctx.save();
+                ctx.lineCap = "round";
+                ctx.lineJoin = "round";
+                ctx.strokeStyle = "rgba(0,0,0,0.55)";
+                ctx.lineWidth = 8;
+                strokePath(path);
+                ctx.strokeStyle = color;
+                ctx.lineWidth = 4;
+                ctx.shadowColor = color;
+                ctx.shadowBlur = color === YELLOW ? 8 : 5;
+                strokePath(path);
+                ctx.restore();
+                drawDots(path, current, dotColor);
+            }
+
+            function strokePath(path) {
+                ctx.beginPath();
+                path.forEach((point, index) => index ? ctx.lineTo(point.x, point.y) : ctx.moveTo(point.x, point.y));
+                ctx.stroke();
+            }
+
+            function drawDots(path, current, color) {
+                const instantCurrent = typeof current === "function" ? current(time) : current;
+                const mag = Math.min(1, Math.abs(instantCurrent) / 1.7);
+                if (mag < 0.02) return;
+                const dir = instantCurrent >= 0 ? 1 : -1;
+                ctx.save();
+                ctx.fillStyle = color;
+                ctx.globalAlpha = 0.42 + mag * 0.48;
+                ctx.shadowColor = color;
+                ctx.shadowBlur = 8;
+                [0.18, 0.38, 0.58, 0.78].forEach((t) => {
+                    const sample = pointAlongPath(path, wrap01(t + time * 0.42 * dir));
+                    ctx.save();
+                    ctx.translate(sample.x, sample.y);
+                    ctx.rotate(sample.angle + (dir < 0 ? Math.PI : 0));
+                    ctx.beginPath();
+                    ctx.moveTo(8, 0);
+                    ctx.lineTo(-5, -5);
+                    ctx.lineTo(-3, 0);
+                    ctx.lineTo(-5, 5);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.restore();
+                });
+                ctx.restore();
+            }
+
+            function drawProbe(id, labelText, x, y, signal, options = {}) {
+                const selected = selectedProbeId === id;
+                const featured = Boolean(options.featured);
+                if (!featured && !selected) return;
+                const w = options.w || 158;
+                const h = options.h || 108;
+                const cardX = options.cardX === undefined ? x + 18 : options.cardX;
+                const cardY = options.cardY === undefined ? y - h / 2 : options.cardY;
+                probeHits.push({ id, label: labelText, x: cardX + w / 2, y: cardY + h / 2, r: Math.max(w, h) / 2 });
+                drawSignalCard(signal, cardX, cardY, w, h, selected);
+            }
+
+            function makeSignal(labelText, type, options = {}) {
+                return { label: labelText, type, ...options };
+            }
+
+            function drawStaticScope(id, sourceRect, signal, x, y, w, h, color) {
+                const target = { x, y, w, h };
+                if (sourceRect) drawScopeLead(sourceRect, target, color || signal.accent || WHITE);
+                drawProbe(id, signal.label, x + w / 2, y + h / 2, signal, { featured: true, cardX: x, cardY: y, w, h });
+                return target;
+            }
+
+            function drawScopeLead(sourceRect, targetRect, color) {
+                const sourceIsLeft = sourceRect.x + sourceRect.w <= targetRect.x;
+                const start = {
+                    x: sourceIsLeft ? sourceRect.x + sourceRect.w : sourceRect.x,
+                    y: sourceRect.y + sourceRect.h / 2
+                };
+                const end = {
+                    x: sourceIsLeft ? targetRect.x : targetRect.x + targetRect.w,
+                    y: targetRect.y + targetRect.h / 2
+                };
+                const midX = start.x + (end.x - start.x) * 0.52;
+                ctx.save();
+                ctx.strokeStyle = "rgba(0,0,0,0.65)";
+                ctx.lineWidth = 5;
+                ctx.lineCap = "round";
+                ctx.lineJoin = "round";
+                ctx.beginPath();
+                ctx.moveTo(start.x, start.y);
+                ctx.lineTo(midX, start.y);
+                ctx.lineTo(midX, end.y);
+                ctx.lineTo(end.x, end.y);
+                ctx.stroke();
+                ctx.strokeStyle = color;
+                ctx.lineWidth = 1.8;
+                ctx.shadowColor = color;
+                ctx.shadowBlur = 5;
+                ctx.beginPath();
+                ctx.moveTo(start.x, start.y);
+                ctx.lineTo(midX, start.y);
+                ctx.lineTo(midX, end.y);
+                ctx.lineTo(end.x, end.y);
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            function drawInlineGraph(id, start, end, signal, options = {}) {
+                const w = options.w || 112;
+                const h = options.h || 56;
+                const x = options.x === undefined ? (start.x + end.x) / 2 - w / 2 : options.x;
+                const y = options.y === undefined ? start.y - h / 2 : options.y;
+                const midY = options.lineY === undefined ? start.y : options.lineY;
+                const forward = end.x >= start.x;
+                const entryPort = { x: forward ? x : x + w, y: midY };
+                const exitPort = { x: forward ? x + w : x, y: midY };
+                drawWire([start, entryPort], options.current || 0, options.wireColor || YELLOW, options.dotColor || options.wireColor || YELLOW);
+                drawWire([exitPort, { x: end.x, y: midY }, end], options.current || 0, options.wireColor || YELLOW, options.dotColor || options.wireColor || YELLOW);
+                drawProbe(id, signal.label, (start.x + end.x) / 2, midY, signal, { featured: true, cardX: x, cardY: y, w, h });
+                return { x, y, w, h, midY, entryPort, exitPort };
+            }
+
+            function drawSignalCard(signal, x, y, w, h, selected = false) {
+                const sample = signalSample(signal, time);
+                const field = signal.field || "v";
+                const unit = signal.unit || (field === "i" ? signal.iUnit || "A" : signal.vUnit || "V");
+                const accent = signal.accent || (field === "i" ? YELLOW : WHITE);
+                const now = sample[field];
+                const compact = h < 62;
+                ctx.save();
+                ctx.fillStyle = "rgba(0,0,0,0.82)";
+                ctx.strokeStyle = selected ? YELLOW : accent;
+                ctx.lineWidth = selected ? 2 : 1.6;
+                ctx.shadowColor = selected ? YELLOW : accent;
+                ctx.shadowBlur = selected ? 9 : 6;
+                roundedRect(x, y, w, h, 7);
+                ctx.fill();
+                ctx.stroke();
+                ctx.shadowBlur = 0;
+                ctx.textAlign = "center";
+                ctx.fillStyle = selected ? "#ffffcc" : accent;
+                ctx.font = compact ? "760 8px Segoe UI, sans-serif" : "760 10px Segoe UI, sans-serif";
+                ctx.fillText(signal.label, x + w / 2, y + (compact ? 9 : 10));
+
+                const plotTop = y + (compact ? 15 : 23);
+                const plotH = compact ? Math.max(14, h - 26) : Math.max(25, h - 48);
+                drawSignalSparkline(signal, x + 12, plotTop, w - 24, plotH, field, accent, unit);
+
+                ctx.fillStyle = signal.signOnly ? accent : "rgba(255,255,255,0.82)";
+                ctx.font = signal.signOnly ? (compact ? "900 10px Segoe UI, sans-serif" : "900 12px Segoe UI, sans-serif") : (compact ? "700 8px Segoe UI, sans-serif" : "700 10px Segoe UI, sans-serif");
+                ctx.fillText(signal.signOnly ? formatSignalSign(now) : formatSignalValue(now, unit), x + w / 2, y + h - (compact ? 5 : 9));
+                ctx.restore();
+            }
+
+            function drawSignalSparkline(signal, x, y, w, h, field, color, unit) {
+                ctx.save();
+                ctx.fillStyle = "rgba(0,0,0,0.68)";
+                ctx.strokeStyle = "rgba(255,255,255,0.13)";
+                ctx.lineWidth = 1;
+                roundedRect(x, y, w, h, 4);
+                ctx.fill();
+                ctx.stroke();
+
+                if (isStepSignal(signal)) {
+                    drawStepSparkline(signal, x, y, w, h, field, color);
+                    drawSparklineUnit(unit, x, y);
+                    ctx.restore();
+                    return;
+                }
+
+                const samples = [];
+                const span = 2.95;
+                const sampleCount = 96;
+                for (let i = 0; i < sampleCount; i++) {
+                    const t = signal.phaseWindow
+                        ? ((signal.phaseStart || 0) + (signal.phaseSpan || TAU) * i / (sampleCount - 1)) / (TAU * 0.34)
+                        : time - span + span * i / (sampleCount - 1);
+                    samples.push(signalSample(signal, t)[field]);
+                }
+                const maxAbs = Math.max(0.000001, ...samples.map((value) => Math.abs(value)));
+                const midY = y + h / 2;
+                ctx.strokeStyle = "rgba(255,255,255,0.12)";
+                ctx.beginPath();
+                ctx.moveTo(x + 6, midY);
+                ctx.lineTo(x + w - 6, midY);
+                ctx.stroke();
+                drawZeroMarker(signal, x, w, midY);
+
+                ctx.strokeStyle = color;
+                ctx.lineWidth = 1.8;
+                ctx.shadowColor = color;
+                ctx.shadowBlur = 5;
+                ctx.beginPath();
+                samples.forEach((value, index) => {
+                    const px = x + 7 + index / Math.max(1, samples.length - 1) * (w - 14);
+                    const py = midY - value / maxAbs * (h * 0.39);
+                    if (index) ctx.lineTo(px, py);
+                    else ctx.moveTo(px, py);
+                });
+                ctx.stroke();
+                ctx.shadowBlur = 0;
+                drawSparklineUnit(unit, x, y);
+                ctx.restore();
+            }
+
+            function isStepSignal(signal) {
+                return signal.type === "vscPwmPhase" || signal.type === "igbtPwmOutput";
+            }
+
+            function drawStepSparkline(signal, x, y, w, h, field, color) {
+                const span = signal.zoomSpan || 2.95;
+                const sampleCount = Math.max(180, Math.ceil(w * 3));
+                const samples = [];
+                for (let i = 0; i < sampleCount; i++) {
+                    const t = signal.phaseWindow
+                        ? ((signal.phaseStart || 0) + (signal.phaseSpan || Math.PI) * i / (sampleCount - 1)) / (TAU * 0.34)
+                        : time - span + span * i / (sampleCount - 1);
+                    samples.push(signalSample(signal, t)[field]);
+                }
+                const left = x + 7;
+                const width = w - 14;
+                const top = y + 5;
+                const height = h - 10;
+                const midY = y + h / 2;
+                let yFor;
+                if (signal.centerZero) {
+                    const maxAbs = Math.max(1e-6, ...samples.map((value) => Math.abs(value)));
+                    yFor = (value) => midY - value / maxAbs * (h * 0.39);
+                } else {
+                    const maxValue = Math.max(1e-6, ...samples);
+                    const minValue = Math.min(0, ...samples);
+                    const range = Math.max(1e-6, maxValue - minValue);
+                    yFor = (value) => top + height - clamp((value - minValue) / range, 0, 1) * height;
+                }
+
+                ctx.strokeStyle = "rgba(255,255,255,0.12)";
+                ctx.beginPath();
+                const zeroY = yFor(0);
+                ctx.moveTo(left, zeroY);
+                ctx.lineTo(left + width, zeroY);
+                ctx.stroke();
+                drawZeroMarker(signal, x, w, zeroY);
+
+                ctx.strokeStyle = color;
+                ctx.lineWidth = 1.7;
+                ctx.shadowColor = color;
+                ctx.shadowBlur = 5;
+                ctx.beginPath();
+                let prevY = yFor(samples[0]);
+                ctx.moveTo(left, prevY);
+                for (let i = 1; i < samples.length; i++) {
+                    const px = left + i / (samples.length - 1) * width;
+                    const py = yFor(samples[i]);
+                    ctx.lineTo(px, prevY);
+                    ctx.lineTo(px, py);
+                    prevY = py;
+                }
+                ctx.stroke();
+                ctx.shadowBlur = 0;
+            }
+
+            function drawZeroMarker(signal, x, w, y) {
+                if (!signal.centerZero) return;
+                ctx.save();
+                ctx.shadowBlur = 0;
+                ctx.fillStyle = "rgba(0,0,0,0.72)";
+                roundedRect(x + w / 2 - 8, y - 6, 16, 12, 3);
+                ctx.fill();
+                ctx.fillStyle = "rgba(255,255,255,0.8)";
+                ctx.font = "700 8px Segoe UI, sans-serif";
+                ctx.textAlign = "center";
+                ctx.textBaseline = "middle";
+                ctx.fillText("0", x + w / 2, y);
+                ctx.restore();
+            }
+
+            function drawSparklineUnit(unit, x, y) {
+                ctx.fillStyle = "rgba(255,255,255,0.62)";
+                ctx.font = "700 8px Segoe UI, sans-serif";
+                ctx.textAlign = "left";
+                ctx.textBaseline = "middle";
+                ctx.fillText(unit, x + 7, y + 7);
+            }
+
+            function signalSample(signal, sampleTime) {
+                const baseP = wrap(sampleTime * TAU * 0.34);
+                const p = wrap(baseP + (signal.phase || 0));
+                if (signal.type === "deviceInput") {
+                    const v = (signal.vAmp || 170) * Math.sin(p);
+                    return { v, i: (signal.iAmp || 2) * Math.sin(p - 0.18) };
+                }
+                if (signal.type === "deviceDcInput") {
+                    return {
+                        v: signal.vBase || 170,
+                        i: signal.iBase || 1.7
+                    };
+                }
+                if (signal.type === "deviceOutput") {
+                    const angle = signal.angle === undefined ? degToRad(control) : signal.angle;
+                    const unit = deviceOutput(signal.device, p, angle);
+                    const v = (signal.vAmp || 170) * unit;
+                    return { v, i: v / (signal.load || 80) };
+                }
+                if (signal.type === "igbtPwmOutput") {
+                    const on = deviceSinePwmState(p, signal.duty === undefined ? 0.5 : signal.duty);
+                    return {
+                        v: on ? (signal.vAmp || 170) : 0,
+                        i: on ? (signal.iAmp || 1.7) : 0
+                    };
+                }
+                if (signal.type === "igbtPwmFiltered") {
+                    const value = smoothDevicePwmAverage(p, signal.duty === undefined ? 0.5 : signal.duty);
+                    return {
+                        v: (signal.vAmp || 170) * value,
+                        i: (signal.iAmp || 1.7) * value
+                    };
+                }
+                if (signal.type === "ac") {
+                    const dir = signal.direction || 1;
+                    const phaseShift = signal.phaseShift === undefined ? 0.22 : signal.phaseShift;
+                    return {
+                        v: (signal.vAmp || 320) * Math.sin(p),
+                        i: dir * (signal.iAmp || 1) * Math.sin(p - phaseShift)
+                    };
+                }
+                if (signal.type === "lccPhaseCurrent") {
+                    const pair = lccPair(p + (signal.alpha || 0));
+                    const values = lccPhaseCurrents(pair, signal.iAmp || 1, signal.direction || 1);
+                    const i = values[signal.phaseIndex || 0] || 0;
+                    return { v: (signal.vAmp || 320) * Math.sin(p), i };
+                }
+                if (signal.type === "lccValveVoltage") {
+                    const value = lccValveVoltageSample(p, signal.alpha || 0, signal.direction || 1);
+                    const polarity = signal.polarity || 1;
+                    return {
+                        v: polarity * (signal.vAmp || 500) * Math.abs(value),
+                        i: (signal.iAmp || 1) * (1 + (signal.iRipple || 0.004) * Math.sin(6 * p))
+                    };
+                }
+                if (signal.type === "vscPhaseCurrent") {
+                    const phaseShift = signal.phaseShift === undefined ? 0.18 : signal.phaseShift;
+                    const dir = signal.direction || 1;
+                    return {
+                        v: (signal.vAmp || 320) * Math.sin(p),
+                        i: dir * (signal.iAmp || 1) * Math.sin(p - phaseShift)
+                    };
+                }
+                if (signal.type === "vscPwmPhase") {
+                    const modulation = signal.modulation || 0.72;
+                    const pole = vscPoleState(baseP, signal.phase || 0, modulation) ? 1 : 0;
+                    return {
+                        v: (signal.vAmp || 320) * pole,
+                        i: (signal.iAmp || 1) * Math.max(0, Math.sin(p - 0.18))
+                    };
+                }
+                if (signal.type === "vscFilterPhase") {
+                    const modulation = signal.modulation || 0.72;
+                    const ripple = signal.ripple === undefined ? 0.08 : signal.ripple;
+                    const dir = signal.direction || 1;
+                    return {
+                        v: (signal.vAmp || 320) * (0.94 * modulation * Math.sin(p) + ripple * Math.sin(18 * p)),
+                        i: dir * (signal.iAmp || 1) * Math.sin(p - 0.16)
+                    };
+                }
+                if (signal.type === "mmcStepPhase") {
+                    const modulation = signal.modulation || 0.78;
+                    return {
+                        v: (signal.vAmp || 320) * mmcStepValue(p, modulation, signal.levels || 6),
+                        i: (signal.iAmp || 1) * Math.sin(p - 0.14)
+                    };
+                }
+                if (signal.type === "mmcFilterPhase") {
+                    const modulation = signal.modulation || 0.78;
+                    return {
+                        v: (signal.vAmp || 320) * (modulation * Math.sin(p) + 0.018 * Math.sin(12 * p)),
+                        i: (signal.iAmp || 1) * Math.sin(p - 0.14)
+                    };
+                }
+                if (signal.type === "lccDc") {
+                    const ripple = signal.ripple === undefined ? 0.12 : signal.ripple;
+                    const iRipple = signal.iRipple === undefined ? Math.min(0.015, ripple * 0.06) : signal.iRipple;
+                    const pulses = signal.pulses || 6;
+                    const dir = signal.direction || 1;
+                    const polarity = signal.polarity || 1;
+                    return {
+                        v: polarity * (signal.vBase || 500) * (1 + ripple * Math.sin(pulses * p)),
+                        i: dir * (signal.iBase || 1) * (1 + iRipple * Math.sin(pulses * p + 0.7))
+                    };
+                }
+                if (signal.type === "vscDc") {
+                    const ripple = signal.ripple === undefined ? 0.025 : signal.ripple;
+                    const iRipple = signal.iRipple === undefined ? Math.min(0.008, ripple * 0.08) : signal.iRipple;
+                    const dir = signal.direction || 1;
+                    const polarity = signal.polarity || 1;
+                    return {
+                        v: polarity * (signal.vBase || 580) * (1 + ripple * Math.sin(18 * p)),
+                        i: dir * (signal.iBase || 1) * (1 + iRipple * Math.sin(18 * p + 0.45))
+                    };
+                }
+                if (signal.type === "pwm") {
+                    const modulation = signal.modulation || 0.72;
+                    const dir = signal.direction || 1;
+                    return {
+                        v: (signal.vAmp || 320) * vscPwmSample(p, modulation),
+                        i: dir * (signal.iAmp || 1) * Math.sin(p - 0.18)
+                    };
+                }
+                return { v: 0, i: 0 };
+            }
+
+            function formatSignalValue(value, unit) {
+                if (!Number.isFinite(value)) return `-- ${unit}`;
+                if (unit === "kV") return `${Math.round(value)} kV`;
+                if (unit === "kA") return `${Math.round(value * 100) / 100} kA`;
+                if (unit === "A") return `${Math.round(value * 100) / 100} A`;
+                return `${Math.round(value)} ${unit}`;
+            }
+
+            function formatSignalSign(value) {
+                if (!Number.isFinite(value) || Math.abs(value) < 0.000001) return "0";
+                return value > 0 ? "+" : "-";
+            }
+
+            function drawScope(x, y, w, h, inputFn, outputFn, outputColor) {
+                drawScopeFrame(x, y, w, h);
+                plotScope(x, y, w, h, inputFn, WHITE, 1.4);
+                plotScope(x, y, w, h, outputFn, outputColor, 2.4);
+            }
+
+            function drawSixPulseScope(x, y, w, h, alphaDeg) {
+                drawScopeFrame(x, y, w, h);
+                const alpha = degToRad(alphaDeg);
+                plotScope(x, y, w, h, (p) => Math.max(0, Math.cos(alpha)) * (0.72 + 0.14 * Math.sin(6 * p)), YELLOW, 2.4);
+                plotScope(x, y, w, h, (p) => Math.sin(p), "rgba(255,255,255,0.52)", 1.2);
+                label("6 PULSE DC", x + w / 2, y + 14, YELLOW);
+            }
+
+            function drawPwmScope(x, y, w, h, states) {
+                drawScopeFrame(x, y, w, h);
+                plotScope(x, y, w, h, (p) => Math.sin(p), "rgba(255,255,255,0.54)", 1.2);
+                plotScope(x, y, w, h, (p) => vscPwmSample(p, states.modulation), BLUE, 2.2);
+                label("PWM", x + w / 2, y + 14, BLUE);
+            }
+
+            function drawScopeFrame(x, y, w, h) {
+                ctx.save();
+                ctx.fillStyle = "rgba(0,0,0,0.54)";
+                ctx.strokeStyle = "rgba(255,255,255,0.16)";
+                ctx.lineWidth = 1.2;
+                roundedRect(x, y, w, h, 6);
+                ctx.fill();
+                ctx.stroke();
+                ctx.strokeStyle = "rgba(255,255,255,0.12)";
+                ctx.beginPath();
+                ctx.moveTo(x + 10, y + h / 2);
+                ctx.lineTo(x + w - 10, y + h / 2);
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            function plotScope(x, y, w, h, fn, color, width) {
+                ctx.save();
+                ctx.strokeStyle = color;
+                ctx.lineWidth = width;
+                ctx.shadowColor = color;
+                ctx.shadowBlur = 5;
+                ctx.beginPath();
+                for (let i = 0; i <= 120; i++) {
+                    const p = i / 120 * TAU;
+                    const value = clamp(fn(p), -1.1, 1.1);
+                    const px = x + 10 + i / 120 * (w - 20);
+                    const py = y + h / 2 - value * (h * 0.34);
+                    if (i) ctx.lineTo(px, py);
+                    else ctx.moveTo(px, py);
+                }
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            function label(text, x, y, color) {
+                const width = Math.max(34, measure(text, "10px") + 14);
+                ctx.save();
+                ctx.fillStyle = "rgba(0,0,0,0.86)";
+                ctx.strokeStyle = color === YELLOW ? "rgba(255,255,0,0.42)" : "rgba(255,255,255,0.2)";
+                ctx.lineWidth = 1;
+                roundedRect(x - width / 2, y - 9, width, 18, 5);
+                ctx.fill();
+                ctx.stroke();
+                ctx.fillStyle = color;
+                ctx.font = "760 10px Segoe UI, sans-serif";
+                ctx.textAlign = "center";
+                ctx.textBaseline = "middle";
+                ctx.fillText(text, x, y);
+                ctx.restore();
+            }
+
+            function tag(text, x, y, color) {
+                const width = Math.max(78, measure(text, "11px") + 18);
+                ctx.save();
+                ctx.fillStyle = "rgba(0,0,0,0.9)";
+                ctx.strokeStyle = color;
+                ctx.lineWidth = 1.2;
+                ctx.shadowColor = color;
+                ctx.shadowBlur = 7;
+                roundedRect(x - width / 2, y - 13, width, 26, 6);
+                ctx.fill();
+                ctx.stroke();
+                ctx.shadowBlur = 0;
+                ctx.fillStyle = color;
+                ctx.font = "780 11px Segoe UI, sans-serif";
+                ctx.textAlign = "center";
+                ctx.textBaseline = "middle";
+                ctx.fillText(text, x, y);
+                ctx.restore();
+            }
+
+            function small(text, x, y, color, size) {
+                ctx.save();
+                ctx.fillStyle = color;
+                ctx.font = `760 ${size}px Segoe UI, sans-serif`;
+                ctx.textAlign = "center";
+                ctx.textBaseline = "middle";
+                ctx.fillText(text, x, y);
+                ctx.restore();
+            }
+
+            function roundedRect(x, y, w, h, r) {
+                const radius = Math.min(r, w / 2, h / 2);
+                ctx.beginPath();
+                ctx.moveTo(x + radius, y);
+                ctx.arcTo(x + w, y, x + w, y + h, radius);
+                ctx.arcTo(x + w, y + h, x, y + h, radius);
+                ctx.arcTo(x, y + h, x, y, radius);
+                ctx.arcTo(x, y, x + w, y, radius);
+                ctx.closePath();
+            }
+
+            function setStats(pairs) {
+                statsPanel.innerHTML = pairs.map(([labelText, value]) => `<div class="stat-card"><span>${esc(labelText)}</span><strong>${esc(value)}</strong></div>`).join("");
+            }
+
+            function lccPair(phase) {
+                const pairs = [
+                    ["T1", "T6"],
+                    ["T1", "T2"],
+                    ["T3", "T2"],
+                    ["T3", "T4"],
+                    ["T5", "T4"],
+                    ["T5", "T6"]
+                ];
+                return pairs[Math.floor(wrap(phase) / (TAU / 6)) % 6];
+            }
+
+            function vscStates(phase, modulation) {
+                const offsets = [0, -TAU / 3, TAU / 3];
+                const top = offsets.map((offset) => vscPoleState(phase, offset, modulation));
+                const bottom = top.map((item) => !item);
+                const phaseCurrent = offsets.map((offset) => Math.sin(phase + offset - 0.42) * modulation);
+                return { top, bottom, phaseCurrent, modulation };
+            }
+
+            function activeVscText(states) {
+                return ["A", "B", "C"].map((phase, index) => `${phase}${states.top[index] ? "+" : "-"}`).join(" ");
+            }
+
+            function devicePwmState(phase, duty) {
+                return wrap01(phase * 9 / TAU) < clamp(duty, 0.02, 0.98);
+            }
+
+            function deviceSinePwmState(phase, modulation) {
+                const duty = Math.max(0, Math.sin(phase)) * clamp(modulation, 0, 1);
+                return duty > 0.01 && wrap01(phase * 72 / TAU) < duty;
+            }
+
+            function smoothDevicePwmAverage(phase, modulation) {
+                return Math.max(0, Math.sin(phase)) * clamp(modulation, 0, 1);
+            }
+
+            function smoothDevicePwmCurrent(phase, modulation) {
+                return 1.7 * smoothDevicePwmAverage(phase, modulation);
+            }
+
+            function vscPoleState(basePhase, phaseOffsetValue, modulation) {
+                const carrier = triangle(basePhase * 9);
+                return Math.sin(basePhase + phaseOffsetValue) * modulation > carrier;
+            }
+
+            function vscValveConduction(basePhase, modulation, phaseIndex, direction = 1) {
+                const offset = phaseOffset(phaseIndex);
+                const top = vscPoleState(basePhase, offset, modulation);
+                const bottom = !top;
+                const current = direction * Math.sin(basePhase + offset - 0.42) * modulation;
+                return {
+                    topIgbt: top && current < -0.03 ? 1 : 0,
+                    topDiode: top && current > 0.03 ? 1 : 0,
+                    bottomIgbt: bottom && current > 0.03 ? 1 : 0,
+                    bottomDiode: bottom && current < -0.03 ? 1 : 0
+                };
+            }
+
+            function vscPwmSample(phase, modulation) {
+                const carrier = triangle(phase * 9);
+                return Math.sin(phase) * modulation > carrier ? 0.82 : -0.82;
+            }
+
+            function mmcInsertedCount(phase, modulation, upper, levels) {
+                const reference = upper ? 1 - modulation * Math.sin(phase) : 1 + modulation * Math.sin(phase);
+                return clamp(Math.round(levels * reference / 2), 0, levels);
+            }
+
+            function mmcStepValue(phase, modulation, levels) {
+                const upper = mmcInsertedCount(phase, modulation, true, levels);
+                const lower = mmcInsertedCount(phase, modulation, false, levels);
+                return (lower - upper) / levels;
+            }
+
+            function pointAlongPath(path, t) {
+                const total = pathLength(path);
+                let target = total * wrap01(t);
+                for (let i = 0; i < path.length - 1; i++) {
+                    const a = path[i];
+                    const b = path[i + 1];
+                    const seg = Math.hypot(b.x - a.x, b.y - a.y);
+                    if (target <= seg) {
+                        const f = seg ? target / seg : 0;
+                        return {
+                            x: lerp(a.x, b.x, f),
+                            y: lerp(a.y, b.y, f),
+                            angle: Math.atan2(b.y - a.y, b.x - a.x)
+                        };
+                    }
+                    target -= seg;
+                }
+                const last = path[path.length - 1];
+                const prev = path[path.length - 2] || last;
+                return { x: last.x, y: last.y, angle: Math.atan2(last.y - prev.y, last.x - prev.x) };
+            }
+
+            function pathLength(path) {
+                let length = 0;
+                for (let i = 0; i < path.length - 1; i++) length += Math.hypot(path[i + 1].x - path[i].x, path[i + 1].y - path[i].y);
+                return length || 1;
+            }
+
+            function cyclePhase() {
+                return wrap(time * TAU * 0.34);
+            }
+
+            function triangle(x) {
+                const f = wrap01(x / TAU);
+                return 1 - 4 * Math.abs(f - 0.5);
+            }
+
+            function inWindow(phase, start, width) {
+                const p = wrap(phase);
+                const a = wrap(start);
+                const b = wrap(start + width);
+                return a <= b ? p >= a && p <= b : p >= a || p <= b;
+            }
+
+            function fmtV(value) {
+                return `${Math.round(value)} V`;
+            }
+
+            function fmtKv(value) {
+                return `${Math.round(value)} kV`;
+            }
+
+            function fmtA(value) {
+                return `${Math.round(value * 100) / 100} A`;
+            }
+
+            function degToRad(value) {
+                return value * Math.PI / 180;
+            }
+
+            function wrap(value) {
+                return ((value % TAU) + TAU) % TAU;
+            }
+
+            function wrap01(value) {
+                return ((value % 1) + 1) % 1;
+            }
+
+            function clamp(value, min, max) {
+                return Math.max(min, Math.min(max, value));
+            }
+
+            function lerp(a, b, t) {
+                return a + (b - a) * t;
+            }
+
+            function measure(text, size) {
+                ctx.save();
+                ctx.font = `${size} Segoe UI, sans-serif`;
+                const width = ctx.measureText(text).width;
+                ctx.restore();
+                return width;
+            }
+
+            function esc(value) {
+                return String(value).replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#039;" }[ch]));
+            }
+        })();
+    </script>
+</body>
+
+</html>

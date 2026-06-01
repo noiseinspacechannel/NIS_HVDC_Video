@@ -1,0 +1,1486 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" href="data:,">
+    <title>2-D Skin Effect Model</title>
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        :root {
+            --bg: #171717;
+            --panel: rgba(14, 14, 14, 0.92);
+            --panel-strong: rgba(9, 9, 9, 0.96);
+            --line: rgba(255, 255, 255, 0.16);
+            --line-strong: rgba(255, 255, 255, 0.34);
+            --text: #f5f7fa;
+            --muted: #aab4bd;
+            --dim: #707a83;
+            --blue: #4fb9ff;
+            --cyan: #43d8f2;
+            --green: #56e39f;
+            --yellow: #ffd45c;
+            --orange: #ff9646;
+            --red: #ff5366;
+            --radius: 8px;
+            --shadow: 0 22px 70px rgba(0, 0, 0, 0.45);
+        }
+
+        html,
+        body {
+            width: 100%;
+            min-height: 100%;
+            margin: 0;
+            background: var(--bg);
+            color: var(--text);
+            font-family: "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+            letter-spacing: 0;
+        }
+
+        body {
+            overflow-x: hidden;
+        }
+
+        button,
+        input {
+            font: inherit;
+        }
+
+        button {
+            color: inherit;
+            border: 0;
+            cursor: pointer;
+        }
+
+        #app {
+            min-height: 100vh;
+            padding: clamp(12px, 1.7vw, 24px);
+            background: #171717;
+        }
+
+        .topbar {
+            display: grid;
+            grid-template-columns: minmax(230px, 0.86fr) minmax(360px, 1.45fr) minmax(210px, 0.54fr);
+            gap: 14px;
+            align-items: stretch;
+            margin: 0 auto 14px;
+            max-width: 1760px;
+        }
+
+        .title-panel,
+        .control-panel,
+        .scale-panel,
+        .conductor-panel {
+            border: 1px solid var(--line);
+            border-radius: var(--radius);
+            background: var(--panel);
+            box-shadow: var(--shadow);
+            backdrop-filter: blur(16px);
+        }
+
+        .title-panel {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            min-height: 136px;
+            padding: 16px 18px;
+        }
+
+        h1 {
+            margin: 0;
+            color: #ffffff;
+            font-size: clamp(22px, 2vw, 34px);
+            line-height: 1.02;
+            font-weight: 780;
+        }
+
+        .subtitle {
+            margin-top: 10px;
+            color: var(--muted);
+            font-size: 13px;
+            line-height: 1.42;
+        }
+
+        .model-badges {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 7px;
+            margin-top: 14px;
+        }
+
+        .badge {
+            display: inline-flex;
+            align-items: center;
+            min-height: 28px;
+            padding: 5px 9px;
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            border-radius: 6px;
+            color: #ffffff;
+            background: rgba(255, 255, 255, 0.055);
+            font-size: 12px;
+            font-weight: 720;
+            white-space: nowrap;
+        }
+
+        .compare-button {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 36px;
+            width: fit-content;
+            padding: 8px 12px;
+            border: 1px solid rgba(255, 212, 92, 0.48);
+            border-radius: 6px;
+            color: #ffffff;
+            background: rgba(255, 212, 92, 0.14);
+            font-size: 13px;
+            font-weight: 780;
+        }
+
+        .compare-button:hover,
+        .compare-button[aria-expanded="true"],
+        .compare-button[aria-pressed="true"] {
+            background: rgba(255, 212, 92, 0.24);
+        }
+
+        .button-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-top: 14px;
+        }
+
+        .proximity-control {
+            margin-top: 13px;
+            padding-top: 12px;
+            border-top: 1px solid var(--line);
+        }
+
+        .proximity-control[hidden] {
+            display: none;
+        }
+
+        .control-panel {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 12px;
+            min-height: 136px;
+            padding: 14px;
+        }
+
+        .control {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            min-width: 0;
+            padding: 0 2px;
+        }
+
+        .control-header {
+            display: flex;
+            align-items: baseline;
+            justify-content: space-between;
+            gap: 10px;
+            min-height: 24px;
+        }
+
+        .control label {
+            color: #eef4fa;
+            font-size: 12px;
+            font-weight: 780;
+            text-transform: uppercase;
+            white-space: nowrap;
+        }
+
+        .value {
+            color: #ffffff;
+            font-size: 15px;
+            font-weight: 760;
+            text-align: right;
+            white-space: nowrap;
+        }
+
+        input[type="range"] {
+            width: 100%;
+            margin: 12px 0 7px;
+            accent-color: var(--yellow);
+        }
+
+        .slider-ends {
+            display: flex;
+            justify-content: space-between;
+            gap: 8px;
+            color: var(--dim);
+            font-size: 11px;
+            font-weight: 680;
+            white-space: nowrap;
+        }
+
+        .toggle-row {
+            display: flex;
+            align-items: center;
+            gap: 9px;
+            min-height: 36px;
+            margin-top: 5px;
+            color: var(--muted);
+            font-size: 12px;
+            font-weight: 700;
+        }
+
+        .toggle-row input {
+            width: 18px;
+            height: 18px;
+            margin: 0;
+            accent-color: var(--green);
+        }
+
+        .scale-panel {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            min-height: 136px;
+            padding: 14px;
+        }
+
+        .scale-title {
+            display: flex;
+            justify-content: space-between;
+            gap: 10px;
+            color: #ffffff;
+            font-size: 12px;
+            font-weight: 780;
+            text-transform: uppercase;
+        }
+
+        .scale-title span:last-child {
+            color: var(--yellow);
+            text-transform: none;
+            white-space: nowrap;
+        }
+
+        .colorbar {
+            width: 100%;
+            height: 18px;
+            margin: 12px 0 7px;
+            border: 1px solid var(--line-strong);
+            border-radius: 4px;
+            background:
+                linear-gradient(90deg,
+                    rgb(13, 16, 20) 0%,
+                    rgb(35, 57, 76) 8%,
+                    rgb(55, 138, 168) 22%,
+                    rgb(73, 221, 164) 42%,
+                    rgb(255, 212, 91) 64%,
+                    rgb(255, 132, 58) 82%,
+                    rgb(255, 77, 88) 100%);
+        }
+
+        .scale-ticks {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 4px;
+            color: var(--muted);
+            font-size: 11px;
+            font-weight: 680;
+        }
+
+        .scale-ticks span:nth-child(2),
+        .scale-ticks span:nth-child(3),
+        .scale-ticks span:nth-child(4) {
+            text-align: center;
+        }
+
+        .scale-ticks span:last-child {
+            text-align: right;
+        }
+
+        .waveform-panel {
+            max-width: 1760px;
+            margin: 0 auto 14px;
+            overflow: hidden;
+            border: 1px solid var(--line);
+            border-radius: var(--radius);
+            background: var(--panel);
+            box-shadow: var(--shadow);
+            backdrop-filter: blur(16px);
+        }
+
+        .waveform-panel[hidden] {
+            display: none;
+        }
+
+        .waveform-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            min-height: 58px;
+            padding: 14px 16px;
+            border-bottom: 1px solid var(--line);
+            background: rgba(255, 255, 255, 0.025);
+        }
+
+        .waveform-head h2 {
+            font-size: clamp(17px, 1.3vw, 22px);
+        }
+
+        .waveform-meta {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: flex-end;
+            gap: 7px;
+        }
+
+        .waveform-grid {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+            gap: 0;
+        }
+
+        .waveform-cell {
+            min-width: 0;
+            padding: 14px;
+            border-right: 1px solid var(--line);
+        }
+
+        .waveform-cell:last-child {
+            border-right: 0;
+        }
+
+        .waveform-label {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            min-height: 28px;
+            margin-bottom: 10px;
+            color: #ffffff;
+            font-size: 13px;
+            font-weight: 780;
+            text-transform: uppercase;
+        }
+
+        .waveform-label span:last-child {
+            color: var(--muted);
+            font-size: 12px;
+            font-weight: 720;
+            text-transform: none;
+        }
+
+        .wave-canvas {
+            display: block;
+            width: 100%;
+            height: auto;
+            aspect-ratio: 1024 / 360;
+            border-radius: 8px;
+            background: #171717;
+        }
+
+        .stage {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+            gap: 14px;
+            max-width: 1760px;
+            margin: 0 auto;
+        }
+
+        .conductor-panel {
+            min-width: 0;
+            overflow: hidden;
+        }
+
+        .panel-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            min-height: 62px;
+            padding: 14px 16px;
+            border-bottom: 1px solid var(--line);
+            background: rgba(255, 255, 255, 0.025);
+        }
+
+        h2 {
+            margin: 0;
+            color: #ffffff;
+            font-size: clamp(18px, 1.55vw, 25px);
+            line-height: 1;
+            font-weight: 780;
+        }
+
+        .head-meta {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: flex-end;
+            gap: 7px;
+        }
+
+        .meta-chip {
+            display: inline-flex;
+            align-items: center;
+            min-height: 26px;
+            padding: 4px 8px;
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            border-radius: 6px;
+            color: #ffffff;
+            background: rgba(255, 255, 255, 0.045);
+            font-size: 12px;
+            font-weight: 720;
+            white-space: nowrap;
+        }
+
+        .canvas-wrap {
+            position: relative;
+            display: grid;
+            place-items: center;
+            padding: clamp(12px, 1.25vw, 20px);
+            background: #171717;
+        }
+
+        .field-canvas {
+            display: block;
+            width: min(100%, 760px);
+            aspect-ratio: 1 / 1;
+            height: auto;
+            border-radius: 8px;
+            background: #171717;
+            cursor: crosshair;
+            touch-action: none;
+        }
+
+        .probe-dot {
+            position: absolute;
+            width: 13px;
+            height: 13px;
+            border: 2px solid #ffffff;
+            border-radius: 50%;
+            box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.58), 0 0 18px rgba(255, 255, 255, 0.28);
+            pointer-events: none;
+            transform: translate(-50%, -50%);
+            opacity: 0;
+        }
+
+        .metrics {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 0;
+            border-top: 1px solid var(--line);
+            background: var(--panel-strong);
+        }
+
+        .metric {
+            min-width: 0;
+            padding: 12px 14px;
+            border-right: 1px solid var(--line);
+        }
+
+        .metric:last-child {
+            border-right: 0;
+        }
+
+        .metric-label {
+            color: var(--dim);
+            font-size: 11px;
+            font-weight: 780;
+            text-transform: uppercase;
+            white-space: nowrap;
+        }
+
+        .metric-value {
+            margin-top: 6px;
+            color: #ffffff;
+            font-size: clamp(15px, 1.1vw, 19px);
+            line-height: 1.05;
+            font-weight: 760;
+            white-space: nowrap;
+        }
+
+        .readout {
+            min-height: 40px;
+            padding: 10px 16px 13px;
+            border-top: 1px solid var(--line);
+            color: var(--muted);
+            font-size: 13px;
+            line-height: 1.35;
+        }
+
+        .readout strong {
+            color: #ffffff;
+            font-weight: 760;
+        }
+
+        @media (max-width: 1180px) {
+            .topbar {
+                grid-template-columns: 1fr;
+            }
+
+            .control-panel {
+                min-height: 0;
+            }
+
+            .stage {
+                grid-template-columns: 1fr;
+            }
+
+            .waveform-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .waveform-cell {
+                border-right: 0;
+                border-bottom: 1px solid var(--line);
+            }
+
+            .waveform-cell:last-child {
+                border-bottom: 0;
+            }
+
+            .field-canvas {
+                width: min(100%, 680px);
+            }
+        }
+
+        @media (max-width: 720px) {
+            #app {
+                padding: 10px;
+            }
+
+            .control-panel {
+                grid-template-columns: 1fr;
+            }
+
+            .panel-head {
+                align-items: flex-start;
+                flex-direction: column;
+            }
+
+            .head-meta {
+                justify-content: flex-start;
+            }
+
+            .metrics {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+
+            .metric:nth-child(2) {
+                border-right: 0;
+            }
+
+            .metric:nth-child(-n + 2) {
+                border-bottom: 1px solid var(--line);
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div id="app">
+        <header class="topbar">
+            <section class="title-panel" aria-label="Model details">
+                <h1>Skin Effect 2-D Model</h1>
+                <div class="subtitle">Copper conductor cross sections with shared current-density color scale.</div>
+                <div class="model-badges">
+                    <span class="badge">Background #171717</span>
+                    <span class="badge">1024 x 1024 each</span>
+                    <span class="badge">Fixed current scale</span>
+                    <span class="badge" id="conductorSizeBadge">Diameter 25.4 mm</span>
+                </div>
+                <div class="button-row">
+                    <button class="compare-button" id="toggleProximity" type="button" aria-pressed="false" aria-controls="proximityControls">
+                        Model proximity effect
+                    </button>
+                    <button class="compare-button" id="toggleWaveforms" type="button" aria-expanded="false" aria-controls="waveformPanel">
+                        Compare DC / AC waveforms
+                    </button>
+                </div>
+                <div class="proximity-control" id="proximityControls" hidden>
+                    <div class="control-header">
+                        <label for="proximityGap">Surface gap</label>
+                        <output class="value" id="proximityGapValue" for="proximityGap">0.20 diam</output>
+                    </div>
+                    <input id="proximityGap" type="range" min="0.05" max="1" step="0.01" value="0.2">
+                    <div class="slider-ends"><span>0.05 diam</span><span>1.00 diam</span></div>
+                    <div class="model-badges">
+                        <span class="badge">Opposite AC return currents</span>
+                        <span class="badge">Return currents</span>
+                    </div>
+                </div>
+            </section>
+
+            <section class="control-panel" aria-label="Model controls">
+                <div class="control">
+                    <div class="control-header">
+                        <label for="dcCurrent">DC current</label>
+                        <output class="value" id="dcCurrentValue" for="dcCurrent">300 A</output>
+                    </div>
+                    <input id="dcCurrent" type="range" min="1" max="1000" step="1" value="300">
+                    <div class="slider-ends"><span>1 A</span><span>1000 A</span></div>
+                    <label class="toggle-row" for="linkCurrents">
+                        <input id="linkCurrents" type="checkbox" checked>
+                        <span>Match total current</span>
+                    </label>
+                </div>
+
+                <div class="control">
+                    <div class="control-header">
+                        <label for="acCurrent">AC current</label>
+                        <output class="value" id="acCurrentValue" for="acCurrent">300 A RMS</output>
+                    </div>
+                    <input id="acCurrent" type="range" min="1" max="1000" step="1" value="300">
+                    <div class="slider-ends"><span>1 A</span><span>1000 A RMS</span></div>
+                </div>
+
+                <div class="control">
+                    <div class="control-header">
+                        <label for="frequency">AC frequency</label>
+                        <output class="value" id="frequencyValue" for="frequency">60 Hz</output>
+                    </div>
+                    <input id="frequency" type="range" min="0" max="6" step="0.001" value="1.778151">
+                    <div class="slider-ends"><span>1 Hz</span><span>1 MHz</span></div>
+                </div>
+
+                <div class="control">
+                    <div class="control-header">
+                        <label for="conductorDiameter">Conductor diameter</label>
+                        <output class="value" id="conductorDiameterValue" for="conductorDiameter">25.4 mm</output>
+                    </div>
+                    <input id="conductorDiameter" type="range" min="1" max="100" step="0.1" value="25.4">
+                    <div class="slider-ends"><span>1 mm</span><span>100 mm</span></div>
+                </div>
+            </section>
+
+            <section class="scale-panel" aria-label="Current density scale">
+                <div class="scale-title">
+                    <span>Current density</span>
+                    <span id="scaleMaxLabel">0 A/mm2</span>
+                </div>
+                <div class="colorbar" aria-hidden="true"></div>
+                <div class="scale-ticks">
+                    <span id="tick0">0</span>
+                    <span id="tick25">25%</span>
+                    <span id="tick50">50%</span>
+                    <span id="tick75">75%</span>
+                    <span id="tick100">100%</span>
+                </div>
+            </section>
+        </header>
+
+        <section class="waveform-panel" id="waveformPanel" aria-label="DC and AC waveform comparison" hidden>
+            <div class="waveform-head">
+                <h2>Waveform Comparison</h2>
+                <div class="waveform-meta">
+                    <span class="meta-chip">Same axes</span>
+                    <span class="meta-chip">120 V RMS mark</span>
+                    <span class="meta-chip">AC shown at 1/60 speed</span>
+                </div>
+            </div>
+            <div class="waveform-grid">
+                <div class="waveform-cell">
+                    <div class="waveform-label">
+                        <span>DC voltage</span>
+                        <span>Flat +120 V</span>
+                    </div>
+                    <canvas class="wave-canvas" id="dcWaveCanvas" width="1024" height="360" aria-label="Flat DC voltage waveform"></canvas>
+                </div>
+                <div class="waveform-cell">
+                    <div class="waveform-label">
+                        <span>AC voltage</span>
+                        <span>60 Hz sine slowed to 1 Hz</span>
+                    </div>
+                    <canvas class="wave-canvas" id="acWaveCanvas" width="1024" height="360" aria-label="Oscillating AC voltage waveform with RMS voltage marks"></canvas>
+                </div>
+            </div>
+        </section>
+
+        <main class="stage">
+            <section class="conductor-panel" aria-label="DC conductor">
+                <div class="panel-head">
+                    <h2>DC Conductor</h2>
+                    <div class="head-meta">
+                        <span class="meta-chip" id="dcHeadCurrent">300 A</span>
+                        <span class="meta-chip">0 Hz</span>
+                    </div>
+                </div>
+                <div class="canvas-wrap">
+                    <canvas class="field-canvas" id="dcCanvas" width="1024" height="1024" aria-label="DC current density cross section"></canvas>
+                    <div class="probe-dot" id="dcProbe" aria-hidden="true"></div>
+                </div>
+                <div class="metrics">
+                    <div class="metric">
+                        <div class="metric-label">Center</div>
+                        <div class="metric-value" id="dcCenter">0 A/mm2</div>
+                    </div>
+                    <div class="metric">
+                        <div class="metric-label">Surface</div>
+                        <div class="metric-value" id="dcSurface">0 A/mm2</div>
+                    </div>
+                    <div class="metric">
+                        <div class="metric-label">Average</div>
+                        <div class="metric-value" id="dcAverage">0 A/mm2</div>
+                    </div>
+                    <div class="metric">
+                        <div class="metric-label">Canvas</div>
+                        <div class="metric-value">1024 px</div>
+                    </div>
+                </div>
+                <div class="readout" id="dcReadout">Point probe: move across the conductor.</div>
+            </section>
+
+            <section class="conductor-panel" aria-label="AC conductor">
+                <div class="panel-head">
+                    <h2>AC Conductor</h2>
+                    <div class="head-meta">
+                        <span class="meta-chip" id="acHeadCurrent">300 A RMS</span>
+                        <span class="meta-chip" id="acHeadFrequency">60 Hz</span>
+                    </div>
+                </div>
+                <div class="canvas-wrap">
+                    <canvas class="field-canvas" id="acCanvas" width="1024" height="1024" aria-label="AC current density cross section"></canvas>
+                    <div class="probe-dot" id="acProbe" aria-hidden="true"></div>
+                </div>
+                <div class="metrics">
+                    <div class="metric">
+                        <div class="metric-label">Center</div>
+                        <div class="metric-value" id="acCenter">0 A/mm2</div>
+                    </div>
+                    <div class="metric">
+                        <div class="metric-label">Surface</div>
+                        <div class="metric-value" id="acSurface">0 A/mm2</div>
+                    </div>
+                    <div class="metric">
+                        <div class="metric-label">Skin depth</div>
+                        <div class="metric-value" id="skinDepth">0 mm</div>
+                    </div>
+                    <div class="metric">
+                        <div class="metric-label">Surface / center</div>
+                        <div class="metric-value" id="skinRatio">1.0x</div>
+                    </div>
+                </div>
+                <div class="readout" id="acReadout">Point probe: move across the conductor.</div>
+            </section>
+        </main>
+    </div>
+
+    <script>
+        const SIZE = 1024;
+        const CENTER = SIZE / 2;
+        const PIXEL_RADIUS = 430;
+        const PROXIMITY_PIXEL_RADIUS = 165;
+        const SIGMA_COPPER = 5.8e7;
+        const MU_0 = 4 * Math.PI * 1e-7;
+        const BG = [23, 23, 23];
+        const RMS_VOLTAGE = 120;
+        const PEAK_VOLTAGE = RMS_VOLTAGE * Math.SQRT2;
+        const WAVE_PLOT = { left: 74, top: 26, right: 26, bottom: 48 };
+        const DENSITY_SCALE_HEADROOM = 4;
+        const radialMap = new Float32Array(SIZE * SIZE);
+        const palette = [
+            { t: 0.00, c: [13, 16, 20] },
+            { t: 0.08, c: [35, 57, 76] },
+            { t: 0.22, c: [55, 138, 168] },
+            { t: 0.42, c: [73, 221, 164] },
+            { t: 0.64, c: [255, 212, 91] },
+            { t: 0.82, c: [255, 132, 58] },
+            { t: 1.00, c: [255, 77, 88] }
+        ];
+
+        const els = {
+            dcCurrent: document.getElementById("dcCurrent"),
+            acCurrent: document.getElementById("acCurrent"),
+            frequency: document.getElementById("frequency"),
+            conductorDiameter: document.getElementById("conductorDiameter"),
+            proximityGap: document.getElementById("proximityGap"),
+            linkCurrents: document.getElementById("linkCurrents"),
+            toggleProximity: document.getElementById("toggleProximity"),
+            proximityControls: document.getElementById("proximityControls"),
+            toggleWaveforms: document.getElementById("toggleWaveforms"),
+            waveformPanel: document.getElementById("waveformPanel"),
+            dcCurrentValue: document.getElementById("dcCurrentValue"),
+            acCurrentValue: document.getElementById("acCurrentValue"),
+            frequencyValue: document.getElementById("frequencyValue"),
+            conductorDiameterValue: document.getElementById("conductorDiameterValue"),
+            proximityGapValue: document.getElementById("proximityGapValue"),
+            conductorSizeBadge: document.getElementById("conductorSizeBadge"),
+            dcCanvas: document.getElementById("dcCanvas"),
+            acCanvas: document.getElementById("acCanvas"),
+            dcWaveCanvas: document.getElementById("dcWaveCanvas"),
+            acWaveCanvas: document.getElementById("acWaveCanvas"),
+            dcProbe: document.getElementById("dcProbe"),
+            acProbe: document.getElementById("acProbe"),
+            dcReadout: document.getElementById("dcReadout"),
+            acReadout: document.getElementById("acReadout"),
+            dcHeadCurrent: document.getElementById("dcHeadCurrent"),
+            acHeadCurrent: document.getElementById("acHeadCurrent"),
+            acHeadFrequency: document.getElementById("acHeadFrequency"),
+            scaleMaxLabel: document.getElementById("scaleMaxLabel"),
+            tick0: document.getElementById("tick0"),
+            tick25: document.getElementById("tick25"),
+            tick50: document.getElementById("tick50"),
+            tick75: document.getElementById("tick75"),
+            tick100: document.getElementById("tick100"),
+            dcCenter: document.getElementById("dcCenter"),
+            dcSurface: document.getElementById("dcSurface"),
+            dcAverage: document.getElementById("dcAverage"),
+            acCenter: document.getElementById("acCenter"),
+            acSurface: document.getElementById("acSurface"),
+            skinDepth: document.getElementById("skinDepth"),
+            skinRatio: document.getElementById("skinRatio")
+        };
+
+        const ctx = {
+            dc: els.dcCanvas.getContext("2d", { alpha: false }),
+            ac: els.acCanvas.getContext("2d", { alpha: false }),
+            dcWave: els.dcWaveCanvas.getContext("2d", { alpha: false }),
+            acWave: els.acWaveCanvas.getContext("2d", { alpha: false })
+        };
+
+        const imageData = {
+            dc: ctx.dc.createImageData(SIZE, SIZE),
+            ac: ctx.ac.createImageData(SIZE, SIZE)
+        };
+
+        let state = null;
+        let renderQueued = false;
+        let proximityEnabled = false;
+        let waveAnimationId = 0;
+        let waveStartTime = 0;
+
+        function buildRadialMap() {
+            let i = 0;
+            for (let y = 0; y < SIZE; y += 1) {
+                const dy = y + 0.5 - CENTER;
+                for (let x = 0; x < SIZE; x += 1) {
+                    const dx = x + 0.5 - CENTER;
+                    const r = Math.sqrt(dx * dx + dy * dy);
+                    radialMap[i] = r <= PIXEL_RADIUS ? r / PIXEL_RADIUS : -1;
+                    i += 1;
+                }
+            }
+        }
+
+        function formatCurrent(value, rms = false) {
+            return `${Math.round(value)} A${rms ? " RMS" : ""}`;
+        }
+
+        function formatFrequency(value) {
+            if (value >= 1000000) return `${(value / 1000000).toFixed(2)} MHz`;
+            if (value >= 1000) return `${(value / 1000).toFixed(value >= 10000 ? 1 : 2)} kHz`;
+            return `${value.toFixed(value < 10 ? 1 : 0)} Hz`;
+        }
+
+        function formatLengthMm(value) {
+            if (value >= 10) return `${value.toFixed(1)} mm`;
+            return `${value.toFixed(2)} mm`;
+        }
+
+        function formatGapDiameters(value) {
+            return `${value.toFixed(2)} diam`;
+        }
+
+        function formatDensity(value) {
+            if (!Number.isFinite(value)) return "0 A/mm2";
+            if (value >= 100) return `${value.toFixed(0)} A/mm2`;
+            if (value >= 10) return `${value.toFixed(1)} A/mm2`;
+            if (value >= 1) return `${value.toFixed(2)} A/mm2`;
+            return `${value.toFixed(3)} A/mm2`;
+        }
+
+        function formatDepth(valueM) {
+            const mm = valueM * 1000;
+            if (mm >= 10) return `${mm.toFixed(1)} mm`;
+            if (mm >= 1) return `${mm.toFixed(2)} mm`;
+            return `${(mm * 1000).toFixed(0)} microns`;
+        }
+
+        function getFrequency() {
+            return Math.pow(10, Number(els.frequency.value));
+        }
+
+        function getRadiusM() {
+            return Number(els.conductorDiameter.value) / 2000;
+        }
+
+        function getProximityGapDiameters() {
+            return Number(els.proximityGap.value);
+        }
+
+        function dcDensity(currentA, radiusM) {
+            return currentA / (Math.PI * radiusM * radiusM);
+        }
+
+        function skinDepth(frequencyHz) {
+            return Math.sqrt(2 / (2 * Math.PI * frequencyHz * MU_0 * SIGMA_COPPER));
+        }
+
+        function acIntegral(deltaM, radiusM) {
+            const q = radiusM / deltaM;
+            if (Math.abs(q) < 0.02) {
+                const q2 = q * q;
+                const q3 = q2 * q;
+                const q4 = q3 * q;
+                return radiusM * radiusM * (0.5 - q / 6 + q2 / 24 - q3 / 120 + q4 / 720);
+            }
+            return radiusM * radiusM * ((q - 1 + Math.exp(-q)) / (q * q));
+        }
+
+        function acModel(currentA, frequencyHz, radiusM) {
+            const deltaM = skinDepth(frequencyHz);
+            const integral = acIntegral(deltaM, radiusM);
+            const surfaceApm2 = currentA / (2 * Math.PI * integral);
+            const centerApm2 = surfaceApm2 * Math.exp(-radiusM / deltaM);
+            return {
+                deltaM,
+                centerApm2,
+                surfaceApm2,
+                densityAtRatio: (ratio) => surfaceApm2 * Math.exp(((ratio * radiusM) - radiusM) / deltaM)
+            };
+        }
+
+        function interpolateColor(t) {
+            const clamped = Math.max(0, Math.min(1, t));
+            for (let i = 1; i < palette.length; i += 1) {
+                const right = palette[i];
+                if (clamped <= right.t) {
+                    const left = palette[i - 1];
+                    const span = right.t - left.t || 1;
+                    const local = (clamped - left.t) / span;
+                    return [
+                        Math.round(left.c[0] + (right.c[0] - left.c[0]) * local),
+                        Math.round(left.c[1] + (right.c[1] - left.c[1]) * local),
+                        Math.round(left.c[2] + (right.c[2] - left.c[2]) * local)
+                    ];
+                }
+            }
+            return palette[palette.length - 1].c;
+        }
+
+        function renderField(kind, modelState) {
+            if (modelState.proximityEnabled) {
+                renderProximityField(kind, modelState);
+                return;
+            }
+
+            const data = imageData[kind].data;
+            const scale = Math.max(modelState.scaleMaxApm2, 1);
+            const isDc = kind === "dc";
+            const dcApm2 = modelState.dcApm2;
+            const densityAtRatio = modelState.ac.densityAtRatio;
+
+            for (let i = 0, p = 0; i < radialMap.length; i += 1, p += 4) {
+                const ratio = radialMap[i];
+                if (ratio < 0) {
+                    data[p] = BG[0];
+                    data[p + 1] = BG[1];
+                    data[p + 2] = BG[2];
+                    data[p + 3] = 255;
+                    continue;
+                }
+
+                const apm2 = isDc ? dcApm2 : densityAtRatio(ratio);
+                const color = interpolateColor(apm2 / scale);
+                data[p] = color[0];
+                data[p + 1] = color[1];
+                data[p + 2] = color[2];
+                data[p + 3] = 255;
+            }
+
+            const target = ctx[kind];
+            target.putImageData(imageData[kind], 0, 0);
+            target.save();
+            target.lineWidth = 4;
+            target.strokeStyle = "rgba(255, 255, 255, 0.65)";
+            target.beginPath();
+            target.arc(CENTER, CENTER, PIXEL_RADIUS, 0, Math.PI * 2);
+            target.stroke();
+            target.lineWidth = 1;
+            target.strokeStyle = kind === "dc" ? "rgba(86, 227, 159, 0.75)" : "rgba(255, 212, 92, 0.82)";
+            target.beginPath();
+            target.arc(CENTER, CENTER, PIXEL_RADIUS - 8, 0, Math.PI * 2);
+            target.stroke();
+            target.restore();
+        }
+
+        function getProximityGeometry(gapDiameters) {
+            const radiusPx = PROXIMITY_PIXEL_RADIUS;
+            const centerDistance = 2 * radiusPx * (1 + gapDiameters);
+            return {
+                radiusPx,
+                conductors: [
+                    { cx: CENTER - centerDistance / 2, cy: CENTER, facingSign: 1, name: "left" },
+                    { cx: CENTER + centerDistance / 2, cy: CENTER, facingSign: -1, name: "right" }
+                ]
+            };
+        }
+
+        function besselI0(value) {
+            const y = (value * value) / 4;
+            let sum = 1;
+            let term = 1;
+            for (let i = 1; i <= 12; i += 1) {
+                term *= y / (i * i);
+                sum += term;
+            }
+            return sum;
+        }
+
+        function proximityStrength(modelState) {
+            const skinSeverity = modelState.radiusM / (modelState.radiusM + 2 * modelState.ac.deltaM);
+            const spacingSeverity = 1 / Math.pow(1 + modelState.proximityGapDiameters * 1.2, 1.4);
+            return Math.min(3.2, 3.4 * skinSeverity * spacingSeverity);
+        }
+
+        function proximityMultiplier(modelState, ratio, localXRatio, conductor) {
+            const towardNeighbor = conductor.facingSign * localXRatio;
+            const drive = modelState.proximityStrength * Math.pow(ratio, 1.35);
+            return Math.exp(drive * towardNeighbor) / besselI0(drive);
+        }
+
+        function proximityFacingMultiplier(modelState) {
+            const drive = modelState.proximityStrength;
+            return Math.exp(drive) / besselI0(drive);
+        }
+
+        function proximityDensityAt(kind, modelState, ratio, localXRatio, conductor) {
+            const base = kind === "dc" ? modelState.dcApm2 : modelState.ac.densityAtRatio(ratio);
+            if (kind === "dc") return base;
+
+            return base * proximityMultiplier(modelState, ratio, localXRatio, conductor);
+        }
+
+        function findProximityPoint(modelState, x, y) {
+            const geometry = getProximityGeometry(modelState.proximityGapDiameters);
+            for (const conductor of geometry.conductors) {
+                const dx = x - conductor.cx;
+                const dy = y - conductor.cy;
+                const rPx = Math.sqrt(dx * dx + dy * dy);
+                if (rPx <= geometry.radiusPx) {
+                    const ratio = rPx / geometry.radiusPx;
+                    return {
+                        conductor,
+                        ratio,
+                        localXRatio: rPx > 0 ? dx / rPx : 0
+                    };
+                }
+            }
+            return null;
+        }
+
+        function renderProximityField(kind, modelState) {
+            const data = imageData[kind].data;
+            const scale = Math.max(modelState.scaleMaxApm2, 1);
+            const geometry = getProximityGeometry(modelState.proximityGapDiameters);
+
+            for (let y = 0, p = 0; y < SIZE; y += 1) {
+                for (let x = 0; x < SIZE; x += 1, p += 4) {
+                    let matchedConductor = null;
+                    let ratio = 0;
+                    let localXRatio = 0;
+
+                    for (const conductor of geometry.conductors) {
+                        const dx = x + 0.5 - conductor.cx;
+                        const dy = y + 0.5 - conductor.cy;
+                        const rPx = Math.sqrt(dx * dx + dy * dy);
+                        if (rPx <= geometry.radiusPx) {
+                            matchedConductor = conductor;
+                            ratio = rPx / geometry.radiusPx;
+                            localXRatio = rPx > 0 ? dx / rPx : 0;
+                            break;
+                        }
+                    }
+
+                    if (!matchedConductor) {
+                        data[p] = BG[0];
+                        data[p + 1] = BG[1];
+                        data[p + 2] = BG[2];
+                        data[p + 3] = 255;
+                        continue;
+                    }
+
+                    const apm2 = proximityDensityAt(kind, modelState, ratio, localXRatio, matchedConductor);
+                    const color = interpolateColor(apm2 / scale);
+                    data[p] = color[0];
+                    data[p + 1] = color[1];
+                    data[p + 2] = color[2];
+                    data[p + 3] = 255;
+                }
+            }
+
+            const target = ctx[kind];
+            target.putImageData(imageData[kind], 0, 0);
+            target.save();
+            target.lineWidth = 4;
+            target.strokeStyle = "rgba(255, 255, 255, 0.65)";
+            for (const conductor of geometry.conductors) {
+                target.beginPath();
+                target.arc(conductor.cx, conductor.cy, geometry.radiusPx, 0, Math.PI * 2);
+                target.stroke();
+            }
+
+            target.setLineDash([10, 9]);
+            target.strokeStyle = kind === "dc" ? "rgba(86, 227, 159, 0.62)" : "rgba(255, 212, 92, 0.72)";
+            target.lineWidth = 2;
+            target.beginPath();
+            target.moveTo(CENTER, CENTER - geometry.radiusPx - 70);
+            target.lineTo(CENTER, CENTER + geometry.radiusPx + 70);
+            target.stroke();
+            target.setLineDash([]);
+            target.restore();
+        }
+
+        function readControls() {
+            const dcCurrent = Number(els.dcCurrent.value);
+            const acCurrent = Number(els.acCurrent.value);
+            const frequency = getFrequency();
+            const radiusM = getRadiusM();
+            const diameterMm = radiusM * 2000;
+            const proximityGapDiameters = getProximityGapDiameters();
+            const dcApm2 = dcDensity(dcCurrent, radiusM);
+            const ac = acModel(acCurrent, frequency, radiusM);
+            const baseScaleApm2 = Math.max(dcApm2, dcDensity(acCurrent, radiusM));
+            const scaleMaxApm2 = proximityEnabled ? baseScaleApm2 * DENSITY_SCALE_HEADROOM : baseScaleApm2;
+
+            const result = {
+                dcCurrent,
+                acCurrent,
+                frequency,
+                radiusM,
+                diameterMm,
+                proximityEnabled,
+                proximityGapDiameters,
+                dcApm2,
+                ac,
+                scaleMaxApm2
+            };
+
+            result.proximityStrength = proximityStrength(result);
+            return result;
+        }
+
+        function updateText(modelState) {
+            const dcDensityValue = modelState.dcApm2 / 1e6;
+            const acCenter = modelState.ac.centerApm2 / 1e6;
+            const acSurfaceApm2 = modelState.proximityEnabled
+                ? modelState.ac.surfaceApm2 * proximityFacingMultiplier(modelState)
+                : modelState.ac.surfaceApm2;
+            const acSurface = acSurfaceApm2 / 1e6;
+            const scaleMax = modelState.scaleMaxApm2 / 1e6;
+            const freqText = formatFrequency(modelState.frequency);
+
+            els.dcCurrentValue.textContent = formatCurrent(modelState.dcCurrent);
+            els.acCurrentValue.textContent = formatCurrent(modelState.acCurrent, true);
+            els.frequencyValue.textContent = freqText;
+            els.conductorDiameterValue.textContent = formatLengthMm(modelState.diameterMm);
+            els.proximityGapValue.textContent = formatGapDiameters(modelState.proximityGapDiameters);
+            els.conductorSizeBadge.textContent = `Diameter ${formatLengthMm(modelState.diameterMm)}`;
+            els.dcHeadCurrent.textContent = formatCurrent(modelState.dcCurrent);
+            els.acHeadCurrent.textContent = formatCurrent(modelState.acCurrent, true);
+            els.acHeadFrequency.textContent = freqText;
+
+            els.dcCenter.textContent = formatDensity(dcDensityValue);
+            els.dcSurface.textContent = formatDensity(dcDensityValue);
+            els.dcAverage.textContent = formatDensity(dcDensityValue);
+            els.acCenter.textContent = formatDensity(acCenter);
+            els.acSurface.textContent = formatDensity(acSurface);
+            els.skinDepth.textContent = formatDepth(modelState.ac.deltaM);
+            els.skinRatio.textContent = `${(acSurfaceApm2 / Math.max(modelState.ac.centerApm2, 1e-12)).toFixed(1)}x`;
+
+            els.scaleMaxLabel.textContent = formatDensity(scaleMax);
+            els.tick0.textContent = "0";
+            els.tick25.textContent = formatDensity(scaleMax * 0.25);
+            els.tick50.textContent = formatDensity(scaleMax * 0.5);
+            els.tick75.textContent = formatDensity(scaleMax * 0.75);
+            els.tick100.textContent = formatDensity(scaleMax);
+        }
+
+        function updateModel() {
+            renderQueued = false;
+            state = readControls();
+            updateText(state);
+            renderField("dc", state);
+            renderField("ac", state);
+            resetReadouts();
+        }
+
+        function queueRender() {
+            if (renderQueued) return;
+            renderQueued = true;
+            requestAnimationFrame(updateModel);
+        }
+
+        function resetReadouts() {
+            const prompt = state && state.proximityEnabled
+                ? "Point probe: move across either conductor."
+                : "Point probe: move across the conductor.";
+            els.dcReadout.textContent = prompt;
+            els.acReadout.textContent = prompt;
+            els.dcProbe.style.opacity = "0";
+            els.acProbe.style.opacity = "0";
+        }
+
+        function setLinkedCurrent(source) {
+            if (!els.linkCurrents.checked) return;
+            if (source === "dc") {
+                els.acCurrent.value = els.dcCurrent.value;
+            } else {
+                els.dcCurrent.value = els.acCurrent.value;
+            }
+        }
+
+        function densityForPoint(kind, ratio) {
+            if (!state) return 0;
+            return kind === "dc" ? state.dcApm2 : state.ac.densityAtRatio(ratio);
+        }
+
+        function handlePointer(kind, event) {
+            if (!state) return;
+            const canvas = kind === "dc" ? els.dcCanvas : els.acCanvas;
+            const dot = kind === "dc" ? els.dcProbe : els.acProbe;
+            const readout = kind === "dc" ? els.dcReadout : els.acReadout;
+            const rect = canvas.getBoundingClientRect();
+            const x = ((event.clientX - rect.left) / rect.width) * SIZE;
+            const y = ((event.clientY - rect.top) / rect.height) * SIZE;
+            dot.style.left = `${canvas.offsetLeft + (x / SIZE) * canvas.clientWidth}px`;
+            dot.style.top = `${canvas.offsetTop + (y / SIZE) * canvas.clientHeight}px`;
+
+            if (state.proximityEnabled) {
+                const point = findProximityPoint(state, x, y);
+                if (!point) {
+                    dot.style.opacity = "0";
+                    readout.textContent = "Point probe: outside conductor pair.";
+                    return;
+                }
+
+                const radiusMm = point.ratio * state.radiusM * 1000;
+                const depthMm = (1 - point.ratio) * state.radiusM * 1000;
+                const density = proximityDensityAt(kind, state, point.ratio, point.localXRatio, point.conductor) / 1e6;
+                dot.style.opacity = "1";
+                readout.innerHTML = `<strong>Point current density:</strong> ${formatDensity(density)} on the ${point.conductor.name} conductor at radius ${radiusMm.toFixed(2)} mm, depth ${depthMm.toFixed(2)} mm.`;
+                return;
+            }
+
+            const dx = x - CENTER;
+            const dy = y - CENTER;
+            const rPx = Math.sqrt(dx * dx + dy * dy);
+            const ratio = rPx / PIXEL_RADIUS;
+
+            if (ratio > 1) {
+                dot.style.opacity = "0";
+                readout.textContent = "Point probe: outside conductor.";
+                return;
+            }
+
+            const radiusMm = ratio * state.radiusM * 1000;
+            const depthMm = (1 - ratio) * state.radiusM * 1000;
+            const density = densityForPoint(kind, ratio) / 1e6;
+            dot.style.opacity = "1";
+            readout.innerHTML = `<strong>Point current density:</strong> ${formatDensity(density)} at radius ${radiusMm.toFixed(2)} mm, depth ${depthMm.toFixed(2)} mm.`;
+        }
+
+        function waveX(t) {
+            const width = 1024 - WAVE_PLOT.left - WAVE_PLOT.right;
+            return WAVE_PLOT.left + t * width;
+        }
+
+        function waveY(voltage) {
+            const height = 360 - WAVE_PLOT.top - WAVE_PLOT.bottom;
+            const normalized = (PEAK_VOLTAGE - voltage) / (PEAK_VOLTAGE * 2);
+            return WAVE_PLOT.top + normalized * height;
+        }
+
+        function drawLine(target, x1, y1, x2, y2) {
+            target.beginPath();
+            target.moveTo(x1, y1);
+            target.lineTo(x2, y2);
+            target.stroke();
+        }
+
+        function drawWaveAxes(target, showNegativeRms) {
+            const width = 1024;
+            const height = 360;
+            const plotRight = width - WAVE_PLOT.right;
+            const plotBottom = height - WAVE_PLOT.bottom;
+            const zeroY = waveY(0);
+            const rmsY = waveY(RMS_VOLTAGE);
+            const negativeRmsY = waveY(-RMS_VOLTAGE);
+
+            target.fillStyle = "#171717";
+            target.fillRect(0, 0, width, height);
+            target.font = "700 13px Segoe UI, system-ui, sans-serif";
+            target.textBaseline = "middle";
+
+            target.strokeStyle = "rgba(255, 255, 255, 0.56)";
+            target.lineWidth = 2;
+            drawLine(target, WAVE_PLOT.left, WAVE_PLOT.top, WAVE_PLOT.left, plotBottom);
+            drawLine(target, WAVE_PLOT.left, zeroY, plotRight, zeroY);
+
+            target.strokeStyle = "rgba(255, 255, 255, 0.38)";
+            target.lineWidth = 1;
+            [PEAK_VOLTAGE, RMS_VOLTAGE, 0, -RMS_VOLTAGE, -PEAK_VOLTAGE].forEach((value) => {
+                const y = waveY(value);
+                drawLine(target, WAVE_PLOT.left - 7, y, WAVE_PLOT.left, y);
+            });
+            [0, 0.5, 1].forEach((value) => {
+                const x = waveX(value);
+                drawLine(target, x, zeroY, x, zeroY + 7);
+            });
+
+            target.setLineDash([8, 7]);
+            target.strokeStyle = "rgba(255, 212, 92, 0.72)";
+            target.lineWidth = 2;
+            drawLine(target, WAVE_PLOT.left, rmsY, plotRight, rmsY);
+            if (showNegativeRms) {
+                drawLine(target, WAVE_PLOT.left, negativeRmsY, plotRight, negativeRmsY);
+            }
+            target.setLineDash([]);
+
+            target.fillStyle = "rgba(245, 247, 250, 0.86)";
+            target.textAlign = "right";
+            target.fillText("+170 V", WAVE_PLOT.left - 12, waveY(PEAK_VOLTAGE));
+            target.fillText("+120 RMS", WAVE_PLOT.left - 12, rmsY);
+            target.fillText("0", WAVE_PLOT.left - 12, zeroY);
+            target.fillText("-120 RMS", WAVE_PLOT.left - 12, negativeRmsY);
+            target.fillText("-170 V", WAVE_PLOT.left - 12, waveY(-PEAK_VOLTAGE));
+
+            target.textAlign = "center";
+            target.textBaseline = "top";
+            target.fillStyle = "rgba(170, 180, 189, 0.9)";
+            target.fillText("0 ms", waveX(0), zeroY + 13);
+            target.fillText("8.33 ms", waveX(0.5), zeroY + 13);
+            target.fillText("16.67 ms", waveX(1), zeroY + 13);
+
+            target.textAlign = "left";
+            target.textBaseline = "middle";
+            target.fillStyle = "rgba(255, 212, 92, 0.95)";
+            target.fillText("+120 V RMS", plotRight - 114, rmsY - 14);
+            if (showNegativeRms) {
+                target.fillText("-120 V RMS", plotRight - 114, negativeRmsY + 14);
+            }
+        }
+
+        function drawWaveform(kind, phase) {
+            const target = kind === "dc" ? ctx.dcWave : ctx.acWave;
+            const isDc = kind === "dc";
+            const plotRight = 1024 - WAVE_PLOT.right;
+            const markerX = waveX(0.5);
+
+            drawWaveAxes(target, !isDc);
+
+            target.lineWidth = 4;
+            target.strokeStyle = isDc ? "rgba(86, 227, 159, 0.96)" : "rgba(79, 185, 255, 0.96)";
+            target.beginPath();
+            if (isDc) {
+                const y = waveY(RMS_VOLTAGE);
+                target.moveTo(WAVE_PLOT.left, y);
+                target.lineTo(plotRight, y);
+            } else {
+                for (let i = 0; i <= 720; i += 1) {
+                    const t = i / 720;
+                    const voltage = Math.sin((Math.PI * 2 * t) - phase) * PEAK_VOLTAGE;
+                    const x = waveX(t);
+                    const y = waveY(voltage);
+                    if (i === 0) {
+                        target.moveTo(x, y);
+                    } else {
+                        target.lineTo(x, y);
+                    }
+                }
+            }
+            target.stroke();
+
+            const markerVoltage = isDc ? RMS_VOLTAGE : Math.sin(Math.PI - phase) * PEAK_VOLTAGE;
+            const markerY = waveY(markerVoltage);
+            target.strokeStyle = "rgba(255, 255, 255, 0.72)";
+            target.lineWidth = 1;
+            drawLine(target, markerX, WAVE_PLOT.top, markerX, 360 - WAVE_PLOT.bottom);
+            target.fillStyle = "#ffffff";
+            target.beginPath();
+            target.arc(markerX, markerY, 6, 0, Math.PI * 2);
+            target.fill();
+
+            target.textAlign = "left";
+            target.textBaseline = "top";
+            target.font = "760 14px Segoe UI, system-ui, sans-serif";
+            target.fillStyle = isDc ? "rgba(86, 227, 159, 0.95)" : "rgba(79, 185, 255, 0.95)";
+            target.fillText(isDc ? "VDC = 120 V" : "VAC peak = 170 V, RMS = 120 V", WAVE_PLOT.left + 12, WAVE_PLOT.top + 10);
+        }
+
+        function drawWaveforms(timestamp = performance.now()) {
+            if (els.waveformPanel.hidden) return;
+            if (!waveStartTime) {
+                waveStartTime = timestamp;
+            }
+            const phase = ((timestamp - waveStartTime) / 1000) * Math.PI * 2;
+            drawWaveform("dc", phase);
+            drawWaveform("ac", phase);
+            waveAnimationId = requestAnimationFrame(drawWaveforms);
+        }
+
+        function startWaveforms() {
+            waveStartTime = 0;
+            drawWaveforms();
+        }
+
+        function stopWaveforms() {
+            if (waveAnimationId) {
+                cancelAnimationFrame(waveAnimationId);
+                waveAnimationId = 0;
+            }
+        }
+
+        function toggleWaveforms() {
+            const shouldShow = els.waveformPanel.hidden;
+            els.waveformPanel.hidden = !shouldShow;
+            els.toggleWaveforms.setAttribute("aria-expanded", String(shouldShow));
+            els.toggleWaveforms.textContent = shouldShow ? "Hide DC / AC waveforms" : "Compare DC / AC waveforms";
+            if (shouldShow) {
+                startWaveforms();
+            } else {
+                stopWaveforms();
+            }
+        }
+
+        function toggleProximity() {
+            proximityEnabled = !proximityEnabled;
+            els.proximityControls.hidden = !proximityEnabled;
+            els.toggleProximity.setAttribute("aria-pressed", String(proximityEnabled));
+            els.toggleProximity.textContent = proximityEnabled ? "Hide proximity model" : "Model proximity effect";
+            queueRender();
+        }
+
+        buildRadialMap();
+        updateModel();
+
+        els.dcCurrent.addEventListener("input", () => {
+            setLinkedCurrent("dc");
+            queueRender();
+        });
+
+        els.acCurrent.addEventListener("input", () => {
+            setLinkedCurrent("ac");
+            queueRender();
+        });
+
+        els.frequency.addEventListener("input", queueRender);
+        els.conductorDiameter.addEventListener("input", queueRender);
+        els.proximityGap.addEventListener("input", queueRender);
+        els.toggleProximity.addEventListener("click", toggleProximity);
+        els.toggleWaveforms.addEventListener("click", toggleWaveforms);
+        els.linkCurrents.addEventListener("change", () => {
+            if (els.linkCurrents.checked) {
+                els.acCurrent.value = els.dcCurrent.value;
+            }
+            queueRender();
+        });
+
+        els.dcCanvas.addEventListener("pointermove", (event) => handlePointer("dc", event));
+        els.acCanvas.addEventListener("pointermove", (event) => handlePointer("ac", event));
+        els.dcCanvas.addEventListener("pointerleave", resetReadouts);
+        els.acCanvas.addEventListener("pointerleave", resetReadouts);
+    </script>
+</body>
+
+</html>
